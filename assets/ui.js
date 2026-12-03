@@ -124,7 +124,7 @@
   // inline: true renders it in place (for /ds) instead of as a full-screen dialog.
   const splash = ({ inline } = {}) => {
     const word = 'misemio.'.split('').map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('');
-    return `<div class="mm-splash${inline ? ' mm-splash--inline' : ''}" ${inline ? '' : 'role="dialog" aria-modal="true" aria-labelledby="mm-splash-title"'}>
+    return `<div class="mm-splash${inline ? ' mm-splash--inline' : ''}" ${inline ? '' : 'role="dialog" aria-modal="true" aria-labelledby="mm-splash-title" tabindex="-1"'}>
       <div class="mm-splash__bg" aria-hidden="true"></div>
       <div class="mm-splash__inner">
         <div class="mm-splash__brand">
