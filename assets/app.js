@@ -513,13 +513,15 @@
     if (document.querySelector('.mm-splash')) return;
     document.body.insertAdjacentHTML('beforeend', M.splash());
     document.documentElement.style.overflow = 'hidden';
-    document.querySelector('.mm-splash [data-action="splash-close"]')?.focus({ preventScroll: true });
+    /* Focus the dialog, not its button: a programmatic focus on the button draws a ring on touch screens.
+       Keyboard users reach the button with one Tab, where the ring shows as it should. */
+    document.querySelector('.mm-splash')?.focus({ preventScroll: true });
   }
   function closeSplash() {
     const el = document.querySelector('.mm-splash:not(.mm-splash--inline)'); if (!el || el.classList.contains('is-leaving')) return;
     try { sessionStorage.setItem('misemio.splash', '1'); } catch (e) { /* private mode: show again next time */ }
     el.classList.add('is-leaving');
-    const done = () => { el.remove(); document.documentElement.style.overflow = ''; document.querySelector('#app a, #app button')?.focus({ preventScroll: true }); };
+    const done = () => { el.remove(); document.documentElement.style.overflow = ''; const app = document.getElementById('app'); app.setAttribute('tabindex', '-1'); app.focus({ preventScroll: true }); };
     el.addEventListener('animationend', (e) => { if (e.target === el) done(); });
     setTimeout(() => { if (el.isConnected) done(); }, 600);
   }

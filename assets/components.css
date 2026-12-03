@@ -257,6 +257,7 @@ a { color: inherit; }
 
 /* ---- Splash (welcome screen) ---------------------------------------- */
 .mm-splash { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; justify-content: center; overflow: hidden; }
+.mm-splash:focus, #app:focus { outline: none; } /* focus targets for screen readers and Tab order, never a visible ring */
 .mm-splash--inline { position: relative; inset: auto; z-index: auto; height: 720px; width: 100%; }
 .mm-splash__bg, .mm-splash__inner { width: 100%; max-width: var(--screen-max); }
 .mm-splash__bg { position: absolute; top: 0; bottom: 0; background: var(--splash-bg) center / cover no-repeat;
