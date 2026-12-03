@@ -175,9 +175,20 @@ Every step ends with the `/ds` live audit showing **PASS** for every file.
 
 ---
 
-## Run it locally
+## Run it
 
-No install is needed.
+### Online
+
+The app is deployed with GitHub Pages, so you can open it in any browser with nothing to install:
+
+- App: <https://olesyalevytskaua-ops.github.io/misemio/>
+- Design system: <https://olesyalevytskaua-ops.github.io/misemio/ds/>
+
+Every push to `main` redeploys the site.
+
+### Locally
+
+No install is needed. From the project folder:
 
 ```bash
 python3 -m http.server 8000
@@ -185,6 +196,8 @@ python3 -m http.server 8000
 
 - App: <http://localhost:8000>
 - Design system: <http://localhost:8000/ds/>
+
+Any static server works (for example `npx serve .`). Opening `index.html` directly from disk won't work, because `/ds` fetches the source files for its live audit.
 
 After any change, open `/ds` and check that the **Live audit** shows PASS everywhere.
 
