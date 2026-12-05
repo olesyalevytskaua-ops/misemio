@@ -134,7 +134,7 @@
           <span class="mm-splash__rule" aria-hidden="true"></span>
           <p class="mm-splash__line">Save. Organize. Cook. Repeat.</p>
         </div>
-        <div class="mm-splash__cta">${button('Start cooking', { variant: 'accent', size: 'l', trailing: 'arrow', action: 'splash-close', block: true })}</div>
+        <div class="mm-splash__cta">${button('Start cooking', { variant: 'primary', size: 'l', trailing: 'arrow', action: 'splash-close', block: true })}</div>
       </div></div>`;
   };
 

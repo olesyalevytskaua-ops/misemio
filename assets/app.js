@@ -12,7 +12,7 @@
   /* ---- persistence (one viewer's conveniences only) ------------------------ */
   const store = {
     get(k, d) { try { const v = localStorage.getItem('misemio.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('misemio.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
+    set(k, v) { try { localStorage.setItem('misemio.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   };
 
   const S = {
@@ -45,7 +45,8 @@
   const qty = (a, unit, f) => { const s = scaleAmt(a, unit, f); return s ? `${s}${unit ? ' ' + unit : ''}` : ''; };
   const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
   const fmtTime = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`);
-  const metaOf = (r) => [`${r.servings} portions`, fmtTime(r.time), `${r.kcal} kcal`];
+  const metaOf = (r) => r.manual ? ['Manually added'] : [`${r.servings} portions`, fmtTime(r.time), `${r.kcal} kcal`];
+  const recipeSummary = (r) => r.manual ? 'Manually added' : `${fmtTime(r.time)} · ${r.kcal} kcal`;
 
   /* ---- Today's picks: explained, not random (reason line) ------------------ */
   const picks = () => {
@@ -57,7 +58,7 @@
       if (inMenu.has(r.id)) { reason = 'Planned in your menu'; score = 5; }
       else if (days <= 4) { reason = 'Saved this week · not tried yet'; score = 4; }
       else if (r.fav) { reason = 'A favourite'; score = 3; }
-      else if (r.time <= 30) { reason = 'Quick · under 30 min'; score = 2; }
+      else if (!r.manual && r.time <= 30) { reason = 'Quick · under 30 min'; score = 2; }
       return { r, reason, score };
     }).sort((a, b) => b.score - a.score);
   };
@@ -100,7 +101,7 @@
 
   /* ---- Search, sort, filter ----------------------------------------------- */
   const SORTS = [['added', 'Newest first', 'Newest'], ['name', 'Name A–Z', 'A–Z'], ['time', 'Quickest', 'Quickest'], ['kcal', 'Fewest calories', 'Kcal'], ['protein', 'Most protein', 'Protein'], ['ingredients', 'Fewest ingredients', 'Ingredients']];
-  const FILTERS = [['quick', 'Under 30 min', (r) => r.time <= 30], ['fav', 'Favourites', (r) => r.fav], ['light', 'Under 400 kcal', (r) => r.kcal < 400], ['protein', 'High protein', (r) => (r.nutrition?.protein || 0) >= 20], ['few', '5 ingredients or fewer', (r) => r.ingredients.length <= 5]];
+  const FILTERS = [['quick', 'Under 30 min', (r) => !r.manual && r.time <= 30], ['fav', 'Favourites', (r) => r.fav], ['light', 'Under 400 kcal', (r) => !r.manual && r.kcal < 400], ['protein', 'High protein', (r) => (r.nutrition?.protein || 0) >= 20], ['few', '5 ingredients or fewer', (r) => r.ingredients.length <= 5]];
   const searchResults = () => {
     const q = S.q.trim().toLowerCase();
     let rows = S.recipes.map((r) => {
@@ -114,7 +115,8 @@
     FILTERS.forEach(([k, , fn]) => { if (S.filters[k]) rows = rows.filter((x) => fn(x.r)); });
     const by = {
       added: (a, b) => b.r.added.localeCompare(a.r.added), name: (a, b) => a.r.name.localeCompare(b.r.name),
-      time: (a, b) => a.r.time - b.r.time, kcal: (a, b) => a.r.kcal - b.r.kcal,
+      time: (a, b) => (a.r.manual ? Infinity : a.r.time) - (b.r.manual ? Infinity : b.r.time),
+      kcal: (a, b) => (a.r.manual ? Infinity : a.r.kcal) - (b.r.manual ? Infinity : b.r.kcal),
       protein: (a, b) => (b.r.nutrition?.protein || 0) - (a.r.nutrition?.protein || 0), ingredients: (a, b) => a.r.ingredients.length - b.r.ingredients.length
     };
     return rows.sort(by[S.sort]);
@@ -123,7 +125,7 @@
     const rows = searchResults();
     if (!rows.length) return M.empty({ title: 'Nothing here yet', body: 'Try fewer words, or clear a filter.', cta: Object.values(S.filters).some(Boolean) ? M.button('Clear filters', { variant: 'secondary', action: 'clear-filters' }) : '' });
     return `${M.label(rows.length + (rows.length === 1 ? ' recipe' : ' recipes'), { tag: 'p' })}
-      ${M.list(rows.map(({ r, hint }) => M.listRow({ href: '#recipe-' + r.id, title: r.name, metaText: hint || `${fmtTime(r.time)} · ${r.kcal} kcal · ${r.nutrition?.protein ?? '–'} g protein`, media: thumb(r) })), { label: 'Results' })}`;
+      ${M.list(rows.map(({ r, hint }) => M.listRow({ href: '#recipe-' + r.id, title: r.name, metaText: hint || (r.manual ? recipeSummary(r) : `${recipeSummary(r)} · ${r.nutrition?.protein ?? '–'} g protein`), media: thumb(r) })), { label: 'Results' })}`;
   };
   screens.search = () => {
     const nf = Object.values(S.filters).filter(Boolean).length;
@@ -153,33 +155,91 @@
       <article class="mm-pad mm-stack" style="gap:var(--s-3);padding-top:var(--s-6);padding-bottom:var(--s-14)">
         ${M.label(r.source)}
         ${M.display(r.name)}
-        ${M.meta([fmtTime(r.time), `${r.kcal} kcal per portion`])}
+        ${r.manual ? '' : M.meta([fmtTime(r.time), `${r.kcal} kcal per portion`])}
         ${M.serif(r.blurb)}
         ${M.section('Ingredients')}
-        <div class="mm-row" style="justify-content:space-between">${M.label('Cooking for')}${M.stepper(sv, sv === 1 ? 'portion' : 'portions', { action: 'servings', label: 'Portions' })}</div>
+        ${r.manual ? '' : `<div class="mm-row" style="justify-content:space-between">${M.label('Cooking for')}${M.stepper(sv, sv === 1 ? 'portion' : 'portions', { action: 'servings', label: 'Portions' })}</div>`}
         <div>${r.ingredients.map((x, k) => M.check(x[0], { qty: qty(x[1], x[2], f), id: `ing-${id}-${k}` })).join('')}</div>
         ${M.section('Method')}
         <ol class="mm-list mm-stack" style="gap:var(--s-4)">${r.steps.map((s, k) => `<li class="mm-row" style="align-items:flex-start;gap:var(--s-4)">${M.label(String(k + 1).padStart(2, '0'), { strong: true, tag: 'span' })}<p class="mm-body">${M.esc(s)}</p></li>`).join('')}</ol>
-        ${M.section('Nutrition · per portion')}
+        ${r.manual ? '' : `${M.section('Nutrition · per portion')}
         <dl style="margin:0">${[['Energy', r.kcal + ' kcal'], ['Protein', (n.protein ?? '–') + ' g'], ['Carbohydrate', (n.carbs ?? '–') + ' g'], ['  of which sugars', (n.sugars ?? '–') + ' g'], ['Fat', (n.fat ?? '–') + ' g'], ['Fibre', (n.fibre ?? '–') + ' g'], ['Salt', (n.salt ?? '–') + ' g']].map(([k, v]) => M.dataRow(k, v)).join('')}</dl>
-        <p class="mm-body-s">Estimated from the ingredients. Adjust in the recipe if you know better.</p>
+        <p class="mm-body-s">Estimated from the ingredients. Adjust in the recipe if you know better.</p>`}
         ${r.note ? M.section('Your note') + M.serif(r.note) : ''}
       </article>
       ${M.actionbar(M.button('+ Menu', { variant: 'secondary', size: 'l', action: 'open-sheet', data: 'addmenu' }) + M.button('Start cooking', { size: 'l', href: '#cook-' + r.id, trailing: 'arrow', block: true }))}` };
   };
 
   /* ---- Step timers: any duration named in a step becomes a timer ------------- */
-  const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40 };
+  const NUMW = {
+    a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+    одна: 1, один: 1, одну: 1, дві: 2, два: 2, три: 3, чотири: 4, "п'ять": 5, шість: 6, сім: 7, вісім: 8, "дев'ять": 9, десять: 10, одинадцять: 11, дванадцять: 12, тринадцять: 13, чотирнадцять: 14, "п'ятнадцять": 15, шістнадцять: 16, сімнадцять: 17, вісімнадцять: 18, "дев'ятнадцять": 19, двадцять: 20, тридцять: 30, сорок: 40, "п'ятдесят": 50, шістдесят: 60, пів: 0.5,
+    однієї: 1, двох: 2, трьох: 3, чотирьох: 4, "п'яти": 5, шести: 6, семи: 7, восьми: 8, "дев'яти": 9, десяти: 10, двадцяти: 20, тридцяти: 30
+  };
+  const TIME_NUMBER = '(?:\\d+(?:[.,]\\d+)?|' + Object.keys(NUMW).sort((a, b) => b.length - a.length).join('|') + ')';
+  const TIME_UNIT = 'hours?|hrs?|h|minutes?|mins?|seconds?|secs?|годин(?:а|у|и)?|год|хвилин(?:а|у|и)?|хв|секунд(?:а|у|и)?|сек';
   const timesIn = (txt) => {
-    const re = /\b(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty)\s*(?:(?:–|-|to)\s*(\d+)\s*)?(hours?|hrs?|h|minutes?|mins?|seconds?|secs?)\b/gi;
+    const re = new RegExp('(?:^|[^\\p{L}\\p{N}])(' + TIME_NUMBER + ')\\s*(?:(?:–|—|-|to|до)\\s*(' + TIME_NUMBER + ')\\s*)?(' + TIME_UNIT + ')(?![\\p{L}\\p{N}])', 'giu');
     const out = []; let m;
-    while ((m = re.exec(txt)) && out.length < 2) {
-      const n = +(m[2] || (NUMW[m[1].toLowerCase()] ?? m[1])); const u = m[3][0].toLowerCase();
-      const sec = Math.round(n * (u === 'h' ? 3600 : u === 'm' ? 60 : 1));
-      if (sec > 0 && !out.some((t) => t.sec === sec)) out.push({ sec, label: u === 'h' ? `${n} h` : u === 'm' ? `${n} min` : `${n} sec` });
+    const input = (txt || '').normalize('NFC').replace(/[’ʼ‘]/g, "'");
+    while ((m = re.exec(input)) && out.length < 2) {
+      const value = (m[2] || m[1]).toLowerCase();
+      const n = NUMW[value] ?? Number(value.replace(',', '.'));
+      const unit = m[3][0].toLowerCase();
+      const multiplier = unit === 'h' || unit === 'г' ? 3600 : unit === 'm' || unit === 'х' ? 60 : 1;
+      const sec = Math.round(n * multiplier);
+      if (Number.isSafeInteger(sec) && sec > 0 && !out.some((t) => t.sec === sec)) {
+        out.push({ sec, label: multiplier === 3600 ? n + ' h' : multiplier === 60 ? n + ' min' : n + ' sec' });
+      }
     }
     return out;
   };
+  let timerAudio;
+  const unlockTimerAudio = () => {
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      if (!timerAudio) timerAudio = new Audio();
+      if (timerAudio.state === 'suspended') timerAudio.resume().catch(() => {});
+    } catch (_) { /* The timer still finishes visibly without audio. */ }
+  };
+  const beepTimer = () => {
+    if (timerAudio?.state !== 'running') return;
+    const start = timerAudio.currentTime;
+    [0, 0.24, 0.48].forEach((offset) => {
+      const t = start + offset;
+      const oscillator = timerAudio.createOscillator();
+      const volume = timerAudio.createGain();
+      oscillator.frequency.value = 740;
+      volume.gain.setValueAtTime(0, t);
+      volume.gain.linearRampToValueAtTime(0.18, t + 0.025);
+      volume.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      oscillator.connect(volume);
+      volume.connect(timerAudio.destination);
+      oscillator.start(t);
+      oscillator.stop(t + 0.19);
+    });
+  };
+  let screenWakeLock, wakeLockPending = false;
+  const needsScreenAwake = () => !document.hidden && Object.values(S.timers).some((t) => t.end);
+  const syncTimerWakeLock = async () => {
+    if (!needsScreenAwake()) {
+      const lock = screenWakeLock;
+      screenWakeLock = null;
+      if (lock) { try { await lock.release(); } catch (_) { /* Already released. */ } }
+      return;
+    }
+    if (screenWakeLock || wakeLockPending || !navigator.wakeLock?.request) return;
+    wakeLockPending = true;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (!needsScreenAwake()) { await lock.release(); return; }
+      screenWakeLock = lock;
+      lock.addEventListener('release', () => { if (screenWakeLock === lock) screenWakeLock = null; });
+    } catch (_) { /* The countdown still works without the optional screen lock. */ }
+    finally { wakeLockPending = false; }
+  };
+  document.addEventListener('visibilitychange', syncTimerWakeLock);
   const timerLeft = (t) => (t.end ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : t.left);
   const timerState = (t) => (!t ? 'idle' : t.done ? 'done' : t.end ? 'running' : t.left < t.total ? 'paused' : 'idle');
   const timerHtml = (key, sec, label) => { const t = S.timers[key]; return M.timer({ key, label, left: t ? timerLeft(t) : sec, state: timerState(t) }); };
@@ -189,7 +249,7 @@
     const k = Math.min(S.step, r.steps.length - 1);
     const last = k === r.steps.length - 1;
     const here = timesIn(r.steps[k]).map((t) => timerHtml(`${id}:${k}:${t.sec}`, t.sec, t.label));
-    const elsewhere = Object.entries(S.timers).filter(([key, t]) => key.startsWith(id + ':') && +key.split(':')[1] !== k && t.end)
+    const elsewhere = Object.entries(S.timers).filter(([key, t]) => key.startsWith(id + ':') && +key.split(':')[1] !== k && (t.end || t.done))
       .map(([key, t]) => timerHtml(key, t.total, `Step ${+key.split(':')[1] + 1} · ${t.label}`));
     const timers = [...here, ...elsewhere];
     return { tab: null, html: `
@@ -226,7 +286,7 @@
       <div class="mm-pad mm-stack" style="gap:var(--s-3);padding-top:var(--s-4)">
         ${M.label(rs.length + ' recipes')}
         ${M.display(c.name)}
-        ${rs.length ? M.list(rs.map((r) => M.listRow({ href: '#recipe-' + r.id, title: r.name, metaText: `${fmtTime(r.time)} · ${r.kcal} kcal`, media: thumb(r) }))) : M.empty({ title: 'Empty for now', body: 'Recipes you file here will show up on this shelf.', cta: M.button('Add a recipe', { href: '#import' }) })}
+        ${rs.length ? M.list(rs.map((r) => M.listRow({ href: '#recipe-' + r.id, title: r.name, metaText: recipeSummary(r), media: thumb(r) }))) : M.empty({ title: 'Empty for now', body: 'Recipes you file here will show up on this shelf.', cta: M.button('Add a recipe', { href: '#import' }) })}
       </div>` };
   };
 
@@ -243,26 +303,43 @@
       ${M.section('Or')}
       ${M.list([
         `<li><label class="mm-listrow" style="cursor:pointer">${M.icon('image')}<span class="mm-listrow__body"><span class="mm-listrow__title">From a screenshot</span>${M.label('We read the text for you', { tag: 'span' })}</span><input type="file" accept="image/*" class="mm-sr" data-action="import-shot"><span class="mm-listrow__chev">${M.icon('chev', { size: 's' })}</span></label></li>`,
-        M.listRow({ title: 'Write it yourself', metaText: 'Start from a blank page', media: M.icon('text'), action: 'import-blank' })
+        M.listRow({ href: '#import-manual', title: 'Write it yourself', metaText: 'Start from a blank page', media: M.icon('text') })
       ])}
     </div>` });
+
+  const manualFields = (values, kind, label, example) => `
+    ${M.section(kind === 'ingredient' ? 'Ingredients' : 'Method')}
+    <div class="mm-stack" style="gap:var(--s-2)">
+      ${values.map((value, i) => M.textField(value, {
+        id: `manual-${kind}-${i}`, label: `${label} ${i + 1}`,
+        placeholder: i === 0 ? example : `${label} ${i + 1}`
+      })).join('')}
+      ${M.button('Add another ' + label.toLowerCase(), { variant: 'secondary', action: 'manual-add-row', data: kind, block: true })}
+    </div>`;
+
+  screens['import-manual'] = () => {
+    if (!S.draft?.manual) S.draft = newDraft('From my kitchen', '', [], true);
+    return screens['import-review']();
+  };
 
   screens['import-review'] = () => {
     const d = S.draft; if (!d) { location.hash = '#import'; return screens.import(); }
     return { tab: 'import', html: `
-      ${M.topbar({ left: M.iconButton('back', 'Back to import', { href: '#import' }), title: M.label('Check before saving', { tag: 'span', strong: true }) })}
+      ${M.topbar({ left: M.iconButton('back', 'Back to import', { href: '#import' }), title: M.label(d.manual ? 'New recipe' : 'Check before saving', { tag: 'span', strong: true }) })}
       <div class="mm-pad mm-stack" style="gap:var(--s-4);padding-top:var(--s-4);padding-bottom:var(--s-14)">
         ${M.label(d.source)}
-        ${M.display(d.name || 'Untitled recipe')}
+        ${M.display(d.manual ? 'Write a recipe' : d.name || 'Untitled recipe')}
         ${M.textField(d.name, { id: 'draft-name', placeholder: 'Recipe name', label: 'Recipe name' })}
-        ${M.section(`Ingredients we found · ${d.ingredients.length}`)}
+        ${d.manual ? `${manualFields(d.ingredientLines, 'ingredient', 'Ingredient', 'e.g. 150 g oats')}
+        ${manualFields(d.stepLines, 'step', 'Step', 'e.g. Simmer for 5 minutes')}` : `${M.section(`Ingredients we found · ${d.ingredients.length}`)}
         <p class="mm-body-s">Untick anything we got wrong.</p>
-        <div>${d.ingredients.map((x, k) => M.check(x[0], { checked: d.keep[k], qty: qty(x[1], x[2], 1), action: 'draft-ing', data: String(k) })).join('')}</div>
+        <div>${d.ingredients.map((x, k) => M.check(x[0], { checked: d.keep[k], qty: qty(x[1], x[2], 1), action: 'draft-ing', data: String(k) })).join('')}</div>`}
         ${M.section('File it in')}
         ${M.chips(S.collections.map((c) => M.chip(c.name, { pressed: d.cols.includes(c.id), action: 'draft-col', data: c.id })))}
         <p class="mm-body-s">Optional. Unfiled recipes wait in Unsorted.</p>
-      </div>
-      ${M.actionbar(M.button('Save to library', { size: 'l', action: 'draft-save', trailing: 'check', block: true }))}` };
+        ${d.error ? `<p class="mm-body-s" role="alert">${M.esc(d.error)}</p>` : ''}
+        ${M.button('Save to library', { size: 'l', action: 'draft-save', trailing: 'check', block: true })}
+      </div>` };
   };
 
   /* ---- Menu ----------------------------------------------------------------- */
@@ -280,7 +357,7 @@
         ${M.display(m.name)}
         ${M.stats([[rs.length, 'Dishes'], [days.length, 'Days'], [rs.length ? Math.round(kcal / rs.length) : 0, 'Avg kcal']])}
         ${rs.length ? days.map((d) => M.section(d) + M.list(rs.filter((x) => x.day === d).map((x) =>
-          M.listRow({ href: '#recipe-' + x.r.id, title: x.r.name, metaText: `${fmtTime(x.r.time)} · ${x.r.kcal} kcal`, media: thumb(x.r, 48), trailing: M.iconButton('trash', 'Remove ' + x.r.name + ' from menu', { action: 'menu-remove', data: String(x.k) }) })))).join('')
+          M.listRow({ href: '#recipe-' + x.r.id, title: x.r.name, metaText: recipeSummary(x.r), media: thumb(x.r, 48), trailing: M.iconButton('trash', 'Remove ' + x.r.name + ' from menu', { action: 'menu-remove', data: String(x.k) }) })))).join('')
           : M.empty({ title: 'Nothing planned yet', body: 'Add recipes from any recipe page with “+ Menu”.', cta: M.button('Browse recipes', { variant: 'secondary', href: '#search' }) })}
         ${rs.length ? M.button('Make grocery list', { size: 'l', href: '#grocery', trailing: 'cart', block: true }) : ''}
       </div>` };
@@ -398,9 +475,10 @@
     timer: (key) => {
       const sec = +key.split(':')[2]; const t = S.timers[key] || (S.timers[key] = { total: sec, left: sec, end: null, done: false, label: timesIn(R(key.split(':')[0]).steps[+key.split(':')[1]]).find((x) => x.sec === sec)?.label || M.clock(sec) });
       if (t.done) { t.done = false; t.left = t.total; }
-      if (t.end) { t.left = timerLeft(t); t.end = null; } else { t.end = Date.now() + t.left * 1000; }
+      if (t.end) { t.left = timerLeft(t); t.end = null; } else { unlockTimerAudio(); t.end = Date.now() + t.left * 1000; }
+      syncTimerWakeLock();
     },
-    'timer-reset': (key) => { delete S.timers[key]; },
+    'timer-reset': (key) => { delete S.timers[key]; syncTimerWakeLock(); },
     'cook-done': (id) => { S.step = 0; toast('Nicely done. Enjoy it.', null); go('#recipe-' + id); },
     'menu-pick': (id) => { S.activeMenu = id; save(); },
     'new-menu': () => { const id = 'm' + Date.now(); S.menus.push({ id, name: 'New menu', people: 2, items: [] }); S.activeMenu = id; save(); toast('New menu created', () => { S.menus = S.menus.filter((m) => m.id !== id); S.activeMenu = 'week'; save(); }); },
@@ -416,14 +494,30 @@
     'import-link': () => { const v = (document.getElementById('link')?.value || '').trim();
       let host = 'a link'; try { host = new URL(v).hostname.replace('www.', ''); } catch (e) { /* keep */ }
       startDraft('From ' + host, 'Charred leek vinaigrette', [['leeks', 4, ''], ['dijon mustard', 1, 'tsp'], ['red wine vinegar', 1, 'tbsp'], ['olive oil', 4, 'tbsp'], ['capers', 1, 'tbsp'], ['parsley', 10, 'g']]); },
-    'import-blank': () => startDraft('From my kitchen', '', []),
+    'manual-add-row': (kind) => {
+      const d = S.draft; if (!d?.manual) return;
+      const rows = kind === 'ingredient' ? d.ingredientLines : d.stepLines;
+      const i = rows.push('') - 1;
+      focusDraftField(`manual-${kind}-${i}`);
+    },
     'draft-ing': (k) => { S.draft.keep[+k] = !S.draft.keep[+k]; },
     'draft-col': (id) => { const c = S.draft.cols; const i = c.indexOf(id); i >= 0 ? c.splice(i, 1) : c.push(id); },
-    'draft-save': () => { const d = S.draft; const name = (document.getElementById('draft-name')?.value || d.name || 'Untitled recipe').trim();
+    'draft-save': () => {
+      const d = S.draft; if (!d) return;
+      const name = (document.getElementById('draft-name')?.value ?? d.name).trim();
+      const ingredientLines = d.manual ? d.ingredientLines.map((s) => s.trim()).filter(Boolean) : [];
+      const stepLines = d.manual ? d.stepLines.map((s) => s.trim()).filter(Boolean) : [];
+      if (!name) { d.error = 'Enter a recipe name.'; focusDraftField('draft-name'); return; }
+      if (d.manual && !ingredientLines.length) { d.error = 'Add at least one ingredient.'; focusDraftField('manual-ingredient-0'); return; }
+      if (d.manual && !stepLines.length) { d.error = 'Add at least one cooking step.'; focusDraftField('manual-step-0'); return; }
       const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36);
-      const r = { id, name, tone: 1 + (S.recipes.length % 4), servings: 2, time: 20, kcal: 0, added: new Date().toISOString().slice(0, 10), source: d.source,
-        collections: d.cols, fav: false, blurb: 'Freshly saved. Add a line about why you kept it.', ingredients: d.ingredients.filter((_, k) => d.keep[k]), steps: ['Add the method when you are ready.'], nutrition: {}, note: '' };
-      S.recipes.unshift(r); S.draft = null; save();
+      const r = { id, name, manual: d.manual, tone: 1 + (S.recipes.length % 4), servings: 2, time: d.manual ? null : 20, kcal: d.manual ? null : 0, added: new Date().toISOString().slice(0, 10), source: d.source,
+        collections: d.cols, fav: false, blurb: d.manual ? '' : 'Freshly saved. Add a line about why you kept it.',
+        ingredients: d.manual ? ingredientLines.map((s) => [s, 0, '']) : d.ingredients.filter((_, k) => d.keep[k]),
+        steps: d.manual ? stepLines : ['Add the method when you are ready.'], nutrition: {}, note: '' };
+      const recipes = [r, ...S.recipes];
+      if (!store.set('recipes', recipes)) { d.error = 'This browser could not save your recipe. Your entries are still here.'; return; }
+      S.recipes = recipes; S.draft = null;
       toast('Saved to your library', () => { S.recipes = S.recipes.filter((x) => x.id !== id); save(); go('#library'); }); go('#recipe-' + id); },
     theme: () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; save(); },
     export: async () => { try { await navigator.clipboard.writeText(JSON.stringify({ recipes: S.recipes, collections: S.collections, menus: S.menus }, null, 2)); toast('Copied. Paste it anywhere safe.', null); }
@@ -432,7 +526,10 @@
       toast('Sample library restored', () => { S.recipes = snap.r; S.collections = snap.c; S.menus = snap.m; save(); }); },
     undo: () => { const u = S.undo; S.toast = null; S.undo = null; clearTimeout(toastTimer); if (u) u(); }
   };
-  const startDraft = (source, name, ingredients) => { S.draft = { source, name, ingredients, keep: ingredients.map(() => true), cols: [] }; go('#import-review'); };
+  const focusDraftField = (id) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+  const newDraft = (source, name, ingredients, manual = false) =>
+    ({ source, name, ingredients, manual, ingredientLines: [''], stepLines: [''], keep: ingredients.map(() => true), cols: [], error: '' });
+  const startDraft = (source, name, ingredients) => { S.draft = newDraft(source, name, ingredients); go('#import-review'); };
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');
@@ -449,6 +546,11 @@
   document.addEventListener('input', (e) => {
     if (e.target.id === 'q') { S.q = e.target.value; const box = document.getElementById('results'); if (box) box.innerHTML = resultsHtml(); }
     if (e.target.id === 'draft-name' && S.draft) S.draft.name = e.target.value;
+    const field = e.target.id?.match(/^manual-(ingredient|step)-(\d+)$/);
+    if (field && S.draft?.manual) {
+      const rows = field[1] === 'ingredient' ? S.draft.ingredientLines : S.draft.stepLines;
+      rows[+field[2]] = e.target.value;
+    }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && S.sheet) { S.sheet = null; render(); }
@@ -485,7 +587,7 @@
       const el = document.querySelector(`[data-timer="${key}"]`); if (el) el.textContent = M.clock(left);
       if (left <= 0) { t.end = null; t.left = 0; t.done = true; finished = t; }
     });
-    if (finished) { navigator.vibrate?.([200, 100, 200]); toast(`Timer done · ${finished.label}`, null); render(); }
+    if (finished) { syncTimerWakeLock(); beepTimer(); navigator.vibrate?.([200, 100, 200]); toast(`Timer done · ${finished.label}`, null); if (!S.draft) render(); }
   }, 250);
 
   /* ---- drag to reorder collections ---------------------------------------- */
