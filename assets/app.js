@@ -220,6 +220,26 @@
       oscillator.stop(t + 0.19);
     });
   };
+  let screenWakeLock, wakeLockPending = false;
+  const needsScreenAwake = () => !document.hidden && Object.values(S.timers).some((t) => t.end);
+  const syncTimerWakeLock = async () => {
+    if (!needsScreenAwake()) {
+      const lock = screenWakeLock;
+      screenWakeLock = null;
+      if (lock) { try { await lock.release(); } catch (_) { /* Already released. */ } }
+      return;
+    }
+    if (screenWakeLock || wakeLockPending || !navigator.wakeLock?.request) return;
+    wakeLockPending = true;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (!needsScreenAwake()) { await lock.release(); return; }
+      screenWakeLock = lock;
+      lock.addEventListener('release', () => { if (screenWakeLock === lock) screenWakeLock = null; });
+    } catch (_) { /* The countdown still works without the optional screen lock. */ }
+    finally { wakeLockPending = false; }
+  };
+  document.addEventListener('visibilitychange', syncTimerWakeLock);
   const timerLeft = (t) => (t.end ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : t.left);
   const timerState = (t) => (!t ? 'idle' : t.done ? 'done' : t.end ? 'running' : t.left < t.total ? 'paused' : 'idle');
   const timerHtml = (key, sec, label) => { const t = S.timers[key]; return M.timer({ key, label, left: t ? timerLeft(t) : sec, state: timerState(t) }); };
@@ -456,8 +476,9 @@
       const sec = +key.split(':')[2]; const t = S.timers[key] || (S.timers[key] = { total: sec, left: sec, end: null, done: false, label: timesIn(R(key.split(':')[0]).steps[+key.split(':')[1]]).find((x) => x.sec === sec)?.label || M.clock(sec) });
       if (t.done) { t.done = false; t.left = t.total; }
       if (t.end) { t.left = timerLeft(t); t.end = null; } else { unlockTimerAudio(); t.end = Date.now() + t.left * 1000; }
+      syncTimerWakeLock();
     },
-    'timer-reset': (key) => { delete S.timers[key]; },
+    'timer-reset': (key) => { delete S.timers[key]; syncTimerWakeLock(); },
     'cook-done': (id) => { S.step = 0; toast('Nicely done. Enjoy it.', null); go('#recipe-' + id); },
     'menu-pick': (id) => { S.activeMenu = id; save(); },
     'new-menu': () => { const id = 'm' + Date.now(); S.menus.push({ id, name: 'New menu', people: 2, items: [] }); S.activeMenu = id; save(); toast('New menu created', () => { S.menus = S.menus.filter((m) => m.id !== id); S.activeMenu = 'week'; save(); }); },
@@ -566,7 +587,7 @@
       const el = document.querySelector(`[data-timer="${key}"]`); if (el) el.textContent = M.clock(left);
       if (left <= 0) { t.end = null; t.left = 0; t.done = true; finished = t; }
     });
-    if (finished) { beepTimer(); navigator.vibrate?.([200, 100, 200]); toast(`Timer done · ${finished.label}`, null); if (!S.draft) render(); }
+    if (finished) { syncTimerWakeLock(); beepTimer(); navigator.vibrate?.([200, 100, 200]); toast(`Timer done · ${finished.label}`, null); if (!S.draft) render(); }
   }, 250);
 
   /* ---- drag to reorder collections ---------------------------------------- */
