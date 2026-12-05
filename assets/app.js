@@ -283,7 +283,7 @@
       ${M.section('Or')}
       ${M.list([
         `<li><label class="mm-listrow" style="cursor:pointer">${M.icon('image')}<span class="mm-listrow__body"><span class="mm-listrow__title">From a screenshot</span>${M.label('We read the text for you', { tag: 'span' })}</span><input type="file" accept="image/*" class="mm-sr" data-action="import-shot"><span class="mm-listrow__chev">${M.icon('chev', { size: 's' })}</span></label></li>`,
-        M.listRow({ title: 'Write it yourself', metaText: 'Start from a blank page', media: M.icon('text'), action: 'import-blank' })
+        M.listRow({ href: '#import-manual', title: 'Write it yourself', metaText: 'Start from a blank page', media: M.icon('text') })
       ])}
     </div>` });
 
@@ -296,6 +296,11 @@
       })).join('')}
       ${M.button('Add another ' + label.toLowerCase(), { variant: 'secondary', action: 'manual-add-row', data: kind, block: true })}
     </div>`;
+
+  screens['import-manual'] = () => {
+    if (!S.draft?.manual) S.draft = newDraft('From my kitchen', '', [], true);
+    return screens['import-review']();
+  };
 
   screens['import-review'] = () => {
     const d = S.draft; if (!d) { location.hash = '#import'; return screens.import(); }
@@ -468,7 +473,6 @@
     'import-link': () => { const v = (document.getElementById('link')?.value || '').trim();
       let host = 'a link'; try { host = new URL(v).hostname.replace('www.', ''); } catch (e) { /* keep */ }
       startDraft('From ' + host, 'Charred leek vinaigrette', [['leeks', 4, ''], ['dijon mustard', 1, 'tsp'], ['red wine vinegar', 1, 'tbsp'], ['olive oil', 4, 'tbsp'], ['capers', 1, 'tbsp'], ['parsley', 10, 'g']]); },
-    'import-blank': () => startDraft('From my kitchen', '', [], true),
     'manual-add-row': (kind) => {
       const d = S.draft; if (!d?.manual) return;
       const rows = kind === 'ingredient' ? d.ingredientLines : d.stepLines;
@@ -502,10 +506,9 @@
     undo: () => { const u = S.undo; S.toast = null; S.undo = null; clearTimeout(toastTimer); if (u) u(); }
   };
   const focusDraftField = (id) => requestAnimationFrame(() => document.getElementById(id)?.focus());
-  const startDraft = (source, name, ingredients, manual = false) => {
-    S.draft = { source, name, ingredients, manual, ingredientLines: [''], stepLines: [''], keep: ingredients.map(() => true), cols: [], error: '' };
-    go('#import-review');
-  };
+  const newDraft = (source, name, ingredients, manual = false) =>
+    ({ source, name, ingredients, manual, ingredientLines: [''], stepLines: [''], keep: ingredients.map(() => true), cols: [], error: '' });
+  const startDraft = (source, name, ingredients) => { S.draft = newDraft(source, name, ingredients); go('#import-review'); };
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');
