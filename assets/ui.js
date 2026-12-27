@@ -34,6 +34,7 @@
     drag: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
     timer: 'M12 8v5l3 2M12 21a8 8 0 1 0 0-16a8 8 0 1 0 0 16M10 2h4',
     sun: 'M12 16a4 4 0 1 0 0-8a4 4 0 1 0 0 8M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
+    edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
     trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'
   };
   const icon = (name, { size, label } = {}) =>
@@ -101,23 +102,29 @@
   const searchField = (value, { placeholder = 'Name, ingredient or note', label: lbl = 'Search recipes by name, ingredient or note', id = 'q', boxed } = {}) =>
     `<label class="mm-field${boxed ? ' mm-field--box' : ''}">${icon('search')}<span class="mm-sr">${esc(lbl)}</span>
        <input type="search" ${attrs({ id, value, placeholder, autocomplete: 'off' })}></label>`;
-  const textField = (value, { placeholder, label: lbl, id, icon: ic } = {}) =>
+  const textField = (value, { placeholder, label: lbl, id, icon: ic, type = 'text', inputmode, autocomplete = 'off', maxlength } = {}) =>
     `<label class="mm-field mm-field--box">${ic ? icon(ic) : ''}<span class="mm-sr">${esc(lbl)}</span>
-       <input type="text" ${attrs({ id, value, placeholder })}></label>`;
+       <input ${attrs({ type, id, value, placeholder, inputmode, autocomplete, maxlength })}></label>`;
+  // Text area: grows with its text (app.js sets the height)
+  const textArea = (value, { placeholder, label: lbl, id } = {}) =>
+    `<label class="mm-field mm-field--box mm-field--area"><span class="mm-sr">${esc(lbl)}</span>
+       <textarea rows="1" ${attrs({ id, placeholder })}>${esc(value)}</textarea></label>`;
 
   /* ---- Media -------------------------------------------------------------- */
   const SPRIG = '<path d="M50 136 C50 100 48 60 52 8"/><path d="M50 112 C30 107 22 92 24 82 C38 84 48 96 50 112Z"/><path d="M50 97 C70 92 78 77 76 67 C62 69 52 81 50 97Z"/><path d="M50 80 C32 75 26 62 28 52 C40 55 49 65 50 80Z"/><path d="M51 64 C68 59 73 47 71 38 C60 41 52 50 51 64Z"/><path d="M51 47 C38 42 34 32 36 24 C45 27 51 35 51 47Z"/><path d="M52 32 C60 26 62 17 58 8 C52 12 50 22 52 32Z"/>';
   // Photo placeholder: tone 1–4, size {w,h} in px (w may be '100%'), caption optional
-  const photo = ({ letter = 'm', tone = 1, w = '100%', h = 300, caption, captionRight, alt = 'No photo yet' } = {}) => {
+  const photo = ({ letter = 'm', tone = 1, w = '100%', h = 300, caption, captionRight, fill, alt = 'No photo yet' } = {}) => {
     const big = h >= 100;
     const fs = Math.round(h * (big ? 0.5 : 0.62));
     const width = typeof w === 'number' ? w + 'px' : w;
-    return `<div class="mm-photo" role="img" aria-label="${esc(alt)}" data-tone="${esc(tone)}" style="width:${width};height:${h}px">
+    return `<div class="mm-photo" role="img" aria-label="${esc(alt)}" data-tone="${esc(tone)}" style="width:${width};height:${fill ? '100%' : h + 'px'}">
       ${big ? `<svg class="mm-photo__sprig" viewBox="0 0 100 140" aria-hidden="true">${SPRIG}</svg>` : ''}
       <span class="mm-photo__letter" aria-hidden="true" style="font-size:${fs}px;padding-bottom:${Math.round(h * 0.08)}px">${esc(String(letter).charAt(0).toLowerCase())}</span>
       ${big && (caption || captionRight) ? `<span class="mm-photo__cap" aria-hidden="true">${caption ? label(caption, { tag: 'span' }) : '<span></span>'}${captionRight ? label(captionRight, { tag: 'span' }) : ''}</span>` : ''}
     </div>`;
   };
+  // Preview: a picture the user just picked, shown whole beside the form
+  const preview = ({ src, alt = '' } = {}) => `<img class="mm-preview" ${attrs({ src })} alt="${esc(alt)}">`;
   const monogram = ({ href } = {}) => href ? `<a class="mm-monogram" href="${esc(href)}" aria-label="Misemio home">m.</a>` : `<span class="mm-monogram" aria-hidden="true">m.</span>`;
 
   // Splash: the welcome screen on app open. Logo, wordmark, promise, one way in.
@@ -206,6 +213,6 @@
   const actionbar = (html) => `<div class="mm-actionbar">${html}</div>`;
 
   window.MM = { esc, icon, ICONS, label, display, meta, serif, button, iconButton, chip, chips, tag, segmented, toggle, stepper, timer, clock, check,
-    searchField, textField, photo, monogram, topbar, section, listRow, indexRow, list, dataRow, stats, progress, empty, tabbar, rail,
+    searchField, textField, textArea, photo, preview, monogram, topbar, section, listRow, indexRow, list, dataRow, stats, progress, empty, tabbar, rail,
     sheet, option, toast, actionbar, splash, TABS, VERSION: '1.0' };
 })();
