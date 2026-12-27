@@ -12,9 +12,10 @@
   /* DS-page layout only. Tokens only — no raw colours here either. */
   .ds { display: grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; }
   .ds-nav { position: sticky; top: 0; height: 100dvh; overflow: auto; padding: var(--s-10) var(--s-6); border-right: var(--border) solid var(--line); }
-  .ds-nav a { display: block; padding: var(--s-1) 0; text-decoration: none; color: var(--text-2); font-family: var(--font-label);
+  /* Text links only: the monogram and the button in this column keep their own component styles */
+  .ds-nav a:not([class]) { display: block; padding: var(--s-1) 0; text-decoration: none; color: var(--text-2); font-family: var(--font-label);
               font-size: var(--type-label); letter-spacing: var(--track-label); text-transform: uppercase; }
-  .ds-nav a:hover { color: var(--text-strong); }
+  .ds-nav a:not([class]):hover { color: var(--text-strong); }
   .ds-nav .ds-group { margin-top: var(--s-5); }
   .ds-main { padding: var(--s-10) var(--s-10) var(--s-14); min-width: 0; }
   .ds-sec { padding-top: var(--s-12); }
