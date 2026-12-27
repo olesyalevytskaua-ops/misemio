@@ -155,6 +155,8 @@ Food photography brings the warm colour, so the UI itself uses **no pink, red or
 
 Square corners everywhere (round only for the monogram, dots and toggles) · 4-pt spacing scale, 24px gutter · 44px minimum targets, 60px primary controls · 430px column · motion at 120 / 240 / 420ms (1400ms for the splash background only), which drops to 0 with `prefers-reduced-motion`.
 
+Screens move like pages: a recipe comes in from the right, the way back from the left, tabs rise from below, one element after another. Sheets and toasts leave by the path they came, faster. Only what is new moves, so choosing a filter never replays the sheet.
+
 ### Components (`MM.*`)
 
 `button` · `fileButton` · `iconButton` · `chip` / `chips` · `tag` · `segmented` · `stepper` · `toggle` · `check` · `timer` · `searchField` · `textField` · `textArea` · `photo` (letter + sprig placeholder) · `preview` · `thumb` · `monogram` · `topbar` · `section` · `listRow` / `list` · `indexRow` · `stats` · `dataRow` · `progress` · `empty` · `tabbar` · `rail` · `sheet` / `option` · `toast` (undo) · `actionbar` · `splash`
@@ -197,6 +199,7 @@ The work was done in small, checked steps. Each change goes through the design s
 | **Writing your own recipes** | The recipe form became complete and works from the keyboard. Timers read step times in English and Ukrainian, and keep the screen awake while they run. |
 | **Ready for a phone** | Edit and delete, amounts that scale, backup and restore, install to the home screen and an offline copy. The sign-in screens were added as a preview. |
 | **Scan and save first** | Photos and pasted text are read on the device. A link or a photo alone is enough to save; everything else can come later. `MM.fileButton` and `MM.thumb` brought the system to 32 components. |
+| **Motion** | Screens, sheets, toasts, today's pick and cook-mode steps got an entrance and an exit from the existing motion tokens. Fixed sheets that replayed their entrance on every tap. |
 
 Every step ends with the `/ds` live audit showing **PASS** for every file.
 
