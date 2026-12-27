@@ -34,6 +34,8 @@
     drag: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
     timer: 'M12 8v5l3 2M12 21a8 8 0 1 0 0-16a8 8 0 1 0 0 16M10 2h4',
     sun: 'M12 16a4 4 0 1 0 0-8a4 4 0 1 0 0 8M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
+    scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16',
+    paste: 'M9 5H6v16h12V5h-3M9 3h6v4H9zM9 12h6M9 16h4',
     edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
     trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'
   };
@@ -50,13 +52,16 @@
 
   /* ---- Actions ------------------------------------------------------------ */
   // variant: primary | accent | secondary | ghost ; size: m | l ; href => <a>
-  const button = (text, { variant = 'primary', size = 'm', href, action, data, block, trailing, center, disabled, ariaLabel, type = 'button' } = {}) => {
+  const button = (text, { variant = 'primary', size = 'm', href, action, data, block, trailing, leading, center, disabled, ariaLabel, type = 'button' } = {}) => {
     const cls = `mm-btn mm-btn--${variant}${size === 'l' ? ' mm-btn--l' : ''}${block ? ' mm-btn--block' : ''}${center || !trailing ? ' mm-btn--center' : ''}`;
-    const inner = `<span>${esc(text)}</span>${trailing ? icon(trailing) : ''}`;
+    const inner = `${leading ? icon(leading) : ''}<span>${esc(text)}</span>${trailing ? icon(trailing) : ''}`;
     const common = { class: cls, 'data-action': action, 'data-arg': data, 'aria-label': ariaLabel };
     return href ? `<a ${attrs({ ...common, href })}>${inner}</a>`
                 : `<button ${attrs({ ...common, type, disabled })}>${inner}</button>`;
   };
+  // File button: looks and behaves like a button, opens the photo or file picker
+  const fileButton = (text, { variant = 'secondary', action, accept, multiple, icon: ic, disabled } = {}) =>
+    `<label class="mm-btn mm-btn--${variant} mm-btn--block mm-btn--center mm-btn--file">${ic ? icon(ic) : ''}<span>${esc(text)}</span><input type="file" class="mm-sr" ${attrs({ 'data-action': action, accept, multiple, disabled })}></label>`;
   const iconButton = (name, labelText, { href, action, data, pressed } = {}) => {
     const a = { class: 'mm-iconbtn', 'aria-label': labelText, 'data-action': action, 'data-arg': data };
     if (pressed !== undefined) a['aria-pressed'] = String(!!pressed);
@@ -212,7 +217,7 @@
     `<div class="mm-toast" role="status">${esc(text)}${undo ? '<button type="button" data-action="undo">UNDO</button>' : ''}</div>`;
   const actionbar = (html) => `<div class="mm-actionbar">${html}</div>`;
 
-  window.MM = { esc, icon, ICONS, label, display, meta, serif, button, iconButton, chip, chips, tag, segmented, toggle, stepper, timer, clock, check,
+  window.MM = { esc, icon, ICONS, label, display, meta, serif, button, fileButton, iconButton, chip, chips, tag, segmented, toggle, stepper, timer, clock, check,
     searchField, textField, textArea, photo, preview, monogram, topbar, section, listRow, indexRow, list, dataRow, stats, progress, empty, tabbar, rail,
     sheet, option, toast, actionbar, splash, TABS, VERSION: '1.0' };
 })();

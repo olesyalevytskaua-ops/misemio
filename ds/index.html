@@ -108,6 +108,8 @@
     ['Button', `${M.button('Start cooking', { size: 'l', trailing: 'arrow', block: true })}${M.button('Accent', { variant: 'accent' })}${M.button('+ Menu', { variant: 'secondary' })}${M.button('View all', { variant: 'ghost' })}${M.button('Disabled', { disabled: true })}`,
       "MM.button('Start cooking', {\n  variant: 'primary' | 'accent' | 'secondary' | 'ghost',\n  size: 'm' | 'l', trailing: 'arrow',\n  href | action, block })",
       ['One <b>primary</b> per screen. Large (60px) for the main action, bottom of the content.', 'Accent: max one per screen. In dark mode the primary already uses chartreuse.', 'Label is a verb, sentence case in source — the component uppercases and tracks it.', 'Trailing icon only for “go forward” (arrow) or “finish” (check).']],
+    ['File button', `<div class="mm-pair" style="width:100%">${M.fileButton('Scan', { icon: 'scan' })}${M.button('Paste text', { variant: 'secondary', leading: 'paste', block: true, center: true })}</div>`,
+      "MM.fileButton('Scan', { action, accept: 'image/*',\n  multiple, icon: 'scan' })\n<div class=\"mm-pair\"> two equal buttons </div>", ['Opens the photo or file picker. On a phone that includes the camera.', 'Scan and Paste text sit side by side above the recipe form. Reading happens on the device; the line under them says so, then says what was found.', 'Whatever is found lands in editable fields, with Undo. A name typed by hand is never replaced.']],
     ['Icon button', `<div class="mm-row">${M.iconButton('search', 'Search')}${M.iconButton('back', 'Back')}${M.iconButton('heart', 'Favourite', { pressed: true })}${M.iconButton('shuffle', 'Shuffle')}${M.iconButton('close', 'Close')}</div>`,
       "MM.iconButton('heart', 'Add to favourites', {\n  action: 'fav', pressed: true })",
       ['Always 44 × 44. The second argument is the accessible name — required.', 'Toggle state via <code>pressed</code> (fills the icon).']],
@@ -263,7 +265,7 @@
 
   async function audit() {
     const out = document.getElementById('audit-out');
-    const files = ['../assets/app.js', '../assets/ui.js', '../assets/components.css', '../index.html'];
+    const files = ['../assets/app.js', '../assets/scan.js', '../assets/ui.js', '../assets/components.css', '../index.html'];
     const rows = [];
     for (const f of files) {
       try {

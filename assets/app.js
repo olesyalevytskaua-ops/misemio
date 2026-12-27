@@ -27,7 +27,7 @@
     theme: store.get('theme', 'light'),
     pick: 0, q: '', sort: 'added', filters: {}, sheet: null, servings: {}, step: 0, timers: {},
     groceryView: 'aisle', toast: null, undo: null, draft: store.get('draft', null), addDay: 'Any day', addMenu: null,
-    ticks: {}, from: '#library', shot: null, email: '', formError: ''
+    ticks: {}, from: '#library', shot: null, scan: null, email: '', formError: ''
   };
   const save = () => {
     const ok = ['recipes', 'collections', 'menus', 'activeMenu', 'grocery', 'theme'].map((k) => store.set(k, S[k])).every(Boolean);
@@ -342,14 +342,14 @@
       ${M.label('Import')}
       ${M.display('Add a recipe')}
       ${M.serif('From a link, a screenshot, or your own hands.')}
-      <p class="mm-body-s">For now you write the recipe down and we keep the link with it. Reading pages and screenshots for you comes later.</p>
       ${M.section('Paste a link')}
       ${M.textField('', { id: 'link', placeholder: 'https://', label: 'Recipe link', icon: 'link', type: 'url' })}
       ${S.formError ? `<p class="mm-body-s" role="alert">${M.esc(S.formError)}</p>` : ''}
       ${M.button('Start from link', { size: 'l', action: 'import-link', trailing: 'arrow', block: true })}
+      <p class="mm-body-s">We keep the link with the recipe. Add the text by scanning a screenshot or pasting it.</p>
       ${M.section('Or')}
       ${M.list([
-        `<li><label class="mm-listrow" style="cursor:pointer">${M.icon('image')}<span class="mm-listrow__body"><span class="mm-listrow__title">From a screenshot</span>${M.label('Keep it in view while you write', { tag: 'span' })}</span><input type="file" accept="image/*" class="mm-sr" data-action="import-shot"><span class="mm-listrow__chev">${M.icon('chev', { size: 's' })}</span></label></li>`,
+        `<li><label class="mm-listrow" style="cursor:pointer">${M.icon('image')}<span class="mm-listrow__body"><span class="mm-listrow__title">From a screenshot</span>${M.label('We read the text on your phone', { tag: 'span' })}</span><input type="file" accept="image/*" multiple class="mm-sr" data-action="import-shot"><span class="mm-listrow__chev">${M.icon('chev', { size: 's' })}</span></label></li>`,
         M.listRow({ href: '#import-manual', title: 'Write it yourself', metaText: 'Start from a blank page', media: M.icon('text') })
       ])}
     </div>` });
@@ -365,6 +365,32 @@
       })).join('')}
       ${M.button('Add another ' + label.toLowerCase(), { variant: 'secondary', action: 'manual-add-row', data: kind, block: true })}
     </div>`;
+  const scanStatus = () => {
+    if (S.scan) return `<div class="mm-stack" style="gap:var(--s-2)">${M.label(S.scan.pct < 13 ? 'Getting ready' : 'Reading your photo')}${M.progress(S.scan.pct, { label: 'Reading' })}</div>`;
+    return `<p class="mm-body-s">${M.esc(S.draft?.read || 'Scan a page, or one or more screenshots. They are read on this phone and never uploaded.')}</p>`;
+  };
+  const paintScan = () => { const el = document.getElementById('scan'); if (el) el.innerHTML = scanStatus(); };
+  /* Adds what was found to what is already there; a name, time or portions typed by hand are never replaced. */
+  const fillDraft = (d, text) => {
+    const x = window.MM_SCAN.parse(text); const before = JSON.parse(JSON.stringify(d));
+    if (!x.ingredients.length && !x.steps.length) { d.read = 'We could not find a recipe in that. Try a sharper, straighter photo, or paste the text.'; saveDraft(); return; }
+    if (!d.name.trim()) d.name = x.name;
+    if (!d.time && x.time) d.time = String(x.time);
+    if (x.servings && d.servings === 2) d.servings = x.servings;
+    const add = (now, more) => { const all = [...now.filter((s) => s.trim()), ...more]; return all.length ? all : ['']; };
+    d.ingredientLines = add(d.ingredientLines, x.ingredients); d.stepLines = add(d.stepLines, x.steps); d.error = '';
+    d.read = `Found ${plural(x.ingredients.length, 'ingredient')} and ${plural(x.steps.length, 'step')}. Check the amounts: fractions are easy to misread.`;
+    saveDraft(); toast('Recipe filled in', () => { if (S.draft === d) { Object.assign(d, before); saveDraft(); } });
+  };
+  const scan = async (files) => {
+    const d = S.draft; if (!d || S.scan || !files.length) return;
+    S.scan = { pct: 0 }; d.error = ''; render();
+    try {
+      const text = await window.MM_SCAN.read(files, (pct) => { S.scan = { pct }; paintScan(); });
+      if (S.draft === d) fillDraft(d, text);
+    } catch (e) { d.read = navigator.onLine === false ? 'The first scan needs a connection. After that it works offline.' : 'That photo could not be read. Try a JPEG or PNG, or paste the text.'; }
+    S.scan = null; if (S.draft === d && route().name === 'import-manual') render();
+  };
   const recipeForm = () => {
     const d = S.draft;
     return { tab: null, html: `
@@ -372,6 +398,9 @@
       <div class="mm-pad mm-stack" style="gap:var(--s-4);padding-top:var(--s-4);padding-bottom:var(--s-14)">
         ${M.label(d.source)}
         ${M.display(d.id ? 'Make it yours' : 'Write a recipe')}
+        ${d.id ? '' : `<div class="mm-stack" style="gap:var(--s-3)">
+          <div class="mm-pair">${M.fileButton('Scan', { action: 'scan', accept: 'image/*', multiple: true, icon: 'scan', disabled: !!S.scan })}${M.button('Paste text', { variant: 'secondary', action: 'paste-recipe', leading: 'paste', block: true, center: true })}</div>
+          <div id="scan" aria-live="polite">${scanStatus()}</div></div>`}
         ${S.shot && !d.id ? M.preview({ src: S.shot, alt: 'Your screenshot' }) : ''}
         ${M.textField(d.name, { id: 'draft-name', placeholder: 'Recipe name', label: 'Recipe name' })}
         <div class="mm-row" style="justify-content:space-between">${M.label('Makes')}${M.stepper(d.servings, d.servings === 1 ? 'portion' : 'portions', { action: 'draft-servings', label: 'Portions' })}</div>
@@ -508,7 +537,7 @@
       ${M.section('Your recipes are yours')}
       <p class="mm-body-s">Everything stays on this device. Keep a backup file somewhere safe, or use it to move to another phone.</p>
       ${M.button('Save a backup file', { variant: 'secondary', action: 'export', block: true })}
-      <label class="mm-btn mm-btn--secondary mm-btn--block mm-btn--center mm-btn--file"><span>Restore from a backup</span><input type="file" accept=".json,application/json" class="mm-sr" data-action="restore"></label>
+      ${M.fileButton('Restore from a backup', { action: 'restore', accept: '.json,application/json' })}
       ${M.section('Sample recipes')}
       ${sampleCount() ? M.button('Remove sample recipes', { variant: 'ghost', action: 'samples-remove' }) : ''}
       ${sampleCount() < D.recipes.length ? M.button('Bring back sample recipes', { variant: 'ghost', action: 'samples-restore' }) : ''}
@@ -627,6 +656,10 @@
       const rows = kind === 'ingredient' ? S.draft.ingredientLines : S.draft.stepLines;
       focusField(`manual-${kind}-${rows.push('') - 1}`); saveDraft();
     },
+    'paste-recipe': async () => {
+      let text = ''; try { text = await navigator.clipboard.readText(); } catch (e) { /* the browser said no */ }
+      if (text.trim()) fillDraft(S.draft, text); else { S.draft.read = 'Copy the recipe text first, then tap Paste text and allow it.'; saveDraft(); }
+    },
     'draft-servings': (d) => { S.draft.servings = Math.max(1, Math.min(24, S.draft.servings + +d)); saveDraft(); },
     'draft-col': (id) => { const c = S.draft.cols; const i = c.indexOf(id); i >= 0 ? c.splice(i, 1) : c.push(id); saveDraft(); },
     'draft-save': () => {
@@ -664,7 +697,7 @@
   };
   const field = (id) => (document.getElementById(id)?.value || '').trim();
   const focusField = (id) => requestAnimationFrame(() => document.getElementById(id)?.focus());
-  const newDraft = (source, url = '') => ({ id: null, source, url, name: '', servings: 2, time: '', note: '', ingredientLines: ['', '', ''], stepLines: [''], cols: [], error: '' });
+  const newDraft = (source, url = '') => ({ id: null, source, url, name: '', servings: 2, time: '', note: '', ingredientLines: ['', '', ''], stepLines: [''], cols: [], error: '', read: '' });
   const startDraft = (source, url) => { S.draft = newDraft(source, url); saveDraft(); go('#import-manual'); };
   const sampleCount = () => D.recipes.filter((r) => R(r.id)).length;
   const restore = async (file) => {
@@ -693,7 +726,8 @@
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.dataset.action === 'import-shot' && el.files?.[0]) { S.shot = URL.createObjectURL(el.files[0]); startDraft('From a screenshot'); return; }
+    if (el.dataset.action === 'import-shot' && el.files?.[0]) { const files = [...el.files]; S.shot = URL.createObjectURL(files[0]); startDraft('From a screenshot'); scan(files); return; }
+    if (el.dataset.action === 'scan' && el.files?.length) { const files = [...el.files]; S.shot = URL.createObjectURL(files[0]); scan(files); return; }
     if (el.dataset.action === 'restore' && el.files?.[0]) { restore(el.files[0]); return; }
     if (el.matches('input[type=checkbox][data-action]')) { A[el.dataset.action]?.(el.dataset.arg); render(); }
   });

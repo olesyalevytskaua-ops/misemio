@@ -222,6 +222,10 @@ a { color: inherit; }
 .mm-picks__photo { flex: 1 1 120px; min-height: 120px; display: flex; }
 @media (max-height: 760px) { .mm-picks .mm-rail__name { display: none; } }
 
+/* ---- Pair: two equal buttons side by side ---------------------------- */
+.mm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.mm-pair .mm-btn { padding: 0 var(--s-2); min-height: var(--control-l); }
+
 /* ---- Preview (picked screenshot) ------------------------------------- */
 .mm-preview { display: block; width: 100%; max-height: 60dvh; object-fit: contain; background: var(--surface); }
 
@@ -278,8 +282,10 @@ a { color: inherit; }
 .mm-splash__bg { position: absolute; top: 0; bottom: 0; background: var(--splash-bg) center / cover no-repeat;
                  animation: mm-splash-bg var(--dur-hero) var(--ease) both; }
 .mm-splash__inner { position: relative; display: flex; flex-direction: column; align-items: center;
-                    padding: var(--s-14) var(--gutter) calc(var(--s-10) + env(safe-area-inset-bottom)); text-align: center; }
-.mm-splash__brand { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-5); padding-bottom: var(--s-10); }
+                    padding: 0 var(--gutter) calc(var(--s-10) + env(safe-area-inset-bottom)); text-align: center; }
+/* The words end above the herbs, which start at about 60% of the picture's height */
+.mm-splash__brand { flex: none; height: 61.5%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--s-4); }
+@media (max-height: 700px) { .mm-splash__brand { gap: var(--s-3); } }
 .mm-splash__mono { width: 64px; height: 64px; font-size: 34px;
                    animation: mm-pop var(--dur-slow) var(--ease) both; animation-delay: var(--dur-base); }
 .mm-splash__word { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 500; font-size: var(--type-wordmark);
@@ -291,9 +297,9 @@ a { color: inherit; }
 .mm-splash__tag span { display: block; }
 .mm-splash__rule { width: 36px; height: 2px; background: var(--selected-bg); transform-origin: center;
                    animation: mm-draw var(--dur-slow) var(--ease) both; animation-delay: calc(var(--dur-base) * 4.8); }
-.mm-splash__line { margin: 0; max-width: 19ch; font-family: var(--font-display); font-style: italic; font-size: var(--type-display-m);
+.mm-splash__line { margin: 0; max-width: 16ch; text-wrap: balance; font-family: var(--font-display); font-style: italic; font-size: var(--type-display-m);
                    line-height: 1.25; color: var(--text-strong); animation: mm-rise var(--dur-slow) var(--ease) both; animation-delay: calc(var(--dur-base) * 5.4); }
-.mm-splash__cta { width: 100%; animation: mm-rise var(--dur-slow) var(--ease) both; animation-delay: calc(var(--dur-base) * 6.2); }
+.mm-splash__cta { width: 100%; margin-top: auto; animation: mm-rise var(--dur-slow) var(--ease) both; animation-delay: calc(var(--dur-base) * 6.2); }
 .mm-splash.is-leaving { animation: mm-fade var(--dur-slow) var(--ease) reverse both; }
 .mm-splash.is-leaving .mm-splash__bg { animation: mm-splash-out var(--dur-slow) var(--ease) both; }
 .mm-splash.is-leaving .mm-splash__inner { animation: mm-lift var(--dur-slow) var(--ease) both; }

@@ -23,6 +23,7 @@ Misemio comes from *mise en place* ("everything in its place"). The app saves re
   <img src="docs/screens/recipe-dark.jpg" width="200" alt="Recipe page in dark mode">
 </p>
 <p>
+  <img src="docs/screens/scan.jpg" width="200" alt="Scan: a photographed page read into the recipe form">
   <img src="docs/screens/signin.jpg" width="200" alt="Sign-in screen: Take your cookbook with you">
   <img src="docs/screens/signin-code.jpg" width="200" alt="Sign-in code screen: Check your email">
 </p>
@@ -39,7 +40,7 @@ Misemio comes from *mise en place* ("everything in its place"). The app saves re
 | **Recipe** | Scale portions and every amount updates. Edit or delete it, tick ingredients off as you go, favourite it, add it to a menu on a chosen day. Sample recipes also show nutrition. |
 | **Cook mode** | One step at a time in large type with step progress. When a step names a time ("cover 6 minutes", "for two minutes"), a timer appears under it; a running timer follows you to other steps. Built to read from across the kitchen. |
 | **Collections** | Your own shelves, laid out like a cookbook contents page. Drag the number (or use ↑ ↓ on the keyboard) to reorder, rename or delete a shelf without losing its recipes. |
-| **Import** | Start from a link, a screenshot or a blank page. You write the recipe down; the link is kept with it, and a screenshot stays in view while you type. Paste a whole ingredient list and it splits into lines, with amounts that scale. *(Reading links and screenshots automatically is planned.)* |
+| **Import** | Start from a link, a screenshot or a blank page. **Scan** reads one or more photos or screenshots on the phone itself, in English or Ukrainian, and **Paste text** does the same for copied text. Both sort what they find into name, portions, time, ingredients and steps, ready to correct, with Undo. The link and the screenshot stay with the form. *(Reading a recipe straight from a link is planned.)* |
 | **Menu → Grocery** | Plan meals by day for a number of people, then get one grocery list grouped by aisle or by recipe. Pantry staples are listed separately. |
 | **Sign in** | Email code or Google, by invitation. *(Preview screens; accounts are not connected yet.)* |
 | **Me** | Dark mode ("Dark kitchen"), a backup file you can save and restore, and sample recipes you can remove. Your recipes are yours. |
@@ -50,7 +51,7 @@ Changes are never confirmed with "Are you sure?". You act, and a toast offers **
 
 ## How it's built
 
-The project is a **static web app with no build step and no dependencies**: plain HTML, CSS and JavaScript. Everything is organised around one rule: **screens are composed from a documented design system, and nothing bypasses it.**
+The project is a **static web app with no build step**: plain HTML, CSS and JavaScript. The one library, [Tesseract.js](https://github.com/naptha/tesseract.js), reads text from photos and is loaded only on the first scan. Everything is organised around one rule: **screens are composed from a documented design system, and nothing bypasses it.**
 
 ```mermaid
 flowchart LR
@@ -65,16 +66,18 @@ flowchart LR
 
 ```
 misemio/
-├── index.html              app shell (fonts + 3 scripts)
+├── index.html              app shell (fonts + 4 scripts)
 ├── manifest.webmanifest   name, icons and colours for the home screen
 ├── sw.js                  offline copy of the app files
 ├── assets/
 │   ├── tokens.css          the ONLY file with raw values: primitives → semantic tokens, light + dark
 │   ├── components.css      component classes (.mm-*), semantic tokens only
 │   ├── ui.js               component functions (MM.button, MM.indexRow, MM.sheet, …)
+│   ├── scan.js             photo → text → recipe, all on the device
 │   ├── app.js              screens, state, actions, undo, drag-to-reorder
 │   ├── data.js             sample library (8 recipes, 5 collections)
 │   └── img/                splash backgrounds (light + dark), app icons
+├── vendor/tesseract/       text recognition, English and Ukrainian (Apache 2.0)
 ├── ds/
 │   └── index.html          design system page: renders the real components and audits the app
 └── docs/
@@ -101,7 +104,7 @@ The screens exist, so the plan adds only what they lack: sign-in, a database, ph
 
 **Why Supabase:** recipes, collections and menus reference each other, which suits SQL, and sign-in, storage and functions come with it. **Why not rebuild in an AI builder:** the screens and the design system are already done. **Staying free:** a daily request keeps the project awake and a weekly copy goes to a private repository, because the free plan pauses idle projects and has no automatic backups.
 
-Today everything lives in the on-device copy.
+Today everything lives in the on-device copy, and screenshots are read by Tesseract on the phone for free. Claude Haiku is the planned step up for handwriting, busy photos and fractions, where on-device reading is weakest.
 
 ### Two-layer tokens
 
@@ -151,7 +154,7 @@ Square corners everywhere (round only for the monogram, dots and toggles) · 4-p
 
 ### Components (`MM.*`)
 
-`button` · `iconButton` · `chip` / `chips` · `tag` · `segmented` · `stepper` · `toggle` · `check` · `timer` · `searchField` · `textField` · `textArea` · `photo` (letter + sprig placeholder) · `preview` · `monogram` · `topbar` · `section` · `listRow` / `list` · `indexRow` · `stats` · `dataRow` · `progress` · `empty` · `tabbar` · `rail` · `sheet` / `option` · `toast` (undo) · `actionbar` · `splash`
+`button` · `fileButton` · `iconButton` · `chip` / `chips` · `tag` · `segmented` · `stepper` · `toggle` · `check` · `timer` · `searchField` · `textField` · `textArea` · `photo` (letter + sprig placeholder) · `preview` · `monogram` · `topbar` · `section` · `listRow` / `list` · `indexRow` · `stats` · `dataRow` · `progress` · `empty` · `tabbar` · `rail` · `sheet` / `option` · `toast` (undo) · `actionbar` · `splash`
 
 ### The rules every screen is checked against
 
@@ -242,4 +245,4 @@ After any change, open `/ds` and check that the **Live audit** shows PASS everyw
 
 **In development, ready for hands-on testing on a phone.** You can write, edit, delete, file, plan, shop for and cook your own recipes. They are saved in the browser on your device, with a backup file you can export and restore.
 
-Not there yet: accounts and sync (the sign-in screens are a preview and send nothing), dish photos, and reading recipes from links and screenshots. The library starts with eight sample recipes, which you can remove in **Me**.
+Not there yet: accounts and sync (the sign-in screens are a preview and send nothing), dish photos, and reading a recipe straight from a link. Scanning works best on clear printed text; amounts, fractions above all, need a check. The library starts with eight sample recipes, which you can remove in **Me**.
