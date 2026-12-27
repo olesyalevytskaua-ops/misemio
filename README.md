@@ -123,13 +123,15 @@ It isn't a static style guide. It loads the **same files the app uses**, so it c
 - Each component is rendered live, with its usage signature and notes.
 - The colour, type, spacing and icon specimens are generated from the tokens.
 - A **contrast table** is computed in the browser for every text/background pair, in both themes.
-- A **live audit** fetches `app.js`, `ui.js`, `components.css` and `index.html` and fails if any raw colour or `--mm-*` primitive appears outside `tokens.css`.
+- A **live audit** fetches `app.js`, `scan.js`, `shots.js`, `ui.js`, `components.css` and `index.html` and fails if any raw colour or `--mm-*` primitive appears outside `tokens.css`.
 
 <img src="docs/screens/design-system.jpg" width="820" alt="Design system page: rules, navigation of components and live audit">
 
 ---
 
 ## Design system v1.0
+
+**85 tokens · 32 components · 28 icons · 14 rules · 2 themes** (December 2026, counted on [`/ds`](https://olesyalevytskaua-ops.github.io/misemio/ds/) and in `tokens.css`)
 
 ### Palette: 60 / 25 / 10 / 5
 
@@ -146,12 +148,12 @@ Food photography brings the warm colour, so the UI itself uses **no pink, red or
 ### Type
 
 - **Cormorant Garamond italic**: the display face, used for *one* 44px "serif moment" per screen plus editorial titles
-- **DM Sans**: reading and controls (15 / 13)
+- **DM Sans**: reading and controls (15 / 13, and 16 in fields so iPhones do not zoom the page)
 - **DM Mono, uppercase, tracked 0.16em**: labels, buttons and tabs
 
 ### Shape, space, motion
 
-Square corners everywhere (round only for the monogram, dots and toggles) · 4-pt spacing scale, 24px gutter · 44px minimum targets, 60px primary controls · 430px column · motion at 120 / 240 / 420ms, which drops to 0 with `prefers-reduced-motion`.
+Square corners everywhere (round only for the monogram, dots and toggles) · 4-pt spacing scale, 24px gutter · 44px minimum targets, 60px primary controls · 430px column · motion at 120 / 240 / 420ms (1400ms for the splash background only), which drops to 0 with `prefers-reduced-motion`.
 
 ### Components (`MM.*`)
 
@@ -169,8 +171,10 @@ Square corners everywhere (round only for the monogram, dots and toggles) · 4-p
 8. **44px targets, named icon buttons, visible focus.**
 9. **Contrast AA minimum, AAA for body text**, in both themes.
 10. **Undo, not confirm.**
-11. **Explain defaults; no guilt, no streaks.** Progress is shown only for the task in hand.
-12. **Export always available. Respect reduced motion.**
+11. **Explain defaults.**
+12. **No guilt, no streaks.** Progress is shown only for the task in hand.
+13. **Your recipes are yours.** Export is always available in Me.
+14. **Respect reduced motion.**
 
 The full spec is in [`docs/design-system.md`](docs/design-system.md).
 
@@ -182,15 +186,17 @@ The work was done in small, checked steps. Each change goes through the design s
 
 | Step | What happened |
 |---|---|
-| **Design system v1.0** | Defined primitives, semantic tokens, type, spacing and 24 components; built `/ds` with live rendering, a contrast table and a code audit. |
+| **Design system v1.0** | Defined primitives, semantic tokens, type, spacing and the first 25 components; built `/ds` with live rendering, a contrast table and a code audit. |
 | **Audit against the rules** | Swept 11 routes in both themes for serif moments, accent usage, corner radius, target size, accessible names and contrast. Found three deviations. |
 | **Fix: Search** | Had no serif moment. Added one `MM.display('Search')`. |
 | **Fix: Cook mode** | Used a hand-built 32px display. Moved to `MM.display()` at 44px inside an `aria-live` region, so each new step is announced. |
 | **Fix: dark surfaces** | Body text on `--surface` was 6.89:1 (AA only). Moved dark `--surface` to Deep Sage 3, giving **9.68:1 (AAA)**. |
 | **Decision: Collections layout** | Compared three options (list with covers, index without photos, peek). Chose **Option 2, an index without photos**: it's the fastest to scan and the most editorial. Added `MM.indexRow` to the design system first, then rebuilt the screen. The number doubles as the drag handle. |
-
 | **Feedback round (artifact comments)** | Cook mode shows only the current step, plus a new `MM.timer` for any step that names a time. On Library you scroll to the next pick, and shuffle is gone. |
 | **Splash screen** | Light and dark backgrounds became tokens (`--splash-bg`), with the logotype size (`--type-wordmark`) and a hero motion duration (`--dur-hero`). Added `MM.splash` to `/ds` with a replayable preview, then showed it when the app opens. Every timing is a motion token, so reduced motion shows it instantly. |
+| **Writing your own recipes** | The recipe form became complete and works from the keyboard. Timers read step times in English and Ukrainian, and keep the screen awake while they run. |
+| **Ready for a phone** | Edit and delete, amounts that scale, backup and restore, install to the home screen and an offline copy. The sign-in screens were added as a preview. |
+| **Scan and save first** | Photos and pasted text are read on the device. A link or a photo alone is enough to save; everything else can come later. `MM.fileButton` and `MM.thumb` brought the system to 32 components. |
 
 Every step ends with the `/ds` live audit showing **PASS** for every file.
 
