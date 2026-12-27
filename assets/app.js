@@ -615,11 +615,45 @@
     return { name: screens[h] ? h : 'notfound' };
   };
   const currentId = () => route().arg;
+
+  /* ---- Motion: every action redraws the screen, so only what is really new may move.
+     Looks live in components.css (Motion); here we only say what came, what left and from which side. */
+  const DEPTH = { search: 1, collection: 1, grocery: 1, 'import-manual': 1, signin: 1, 'signin-code': 2, 'signin-invite': 2, recipe: 2, cook: 3, edit: 3 };
+  const drawn = { route: null, sheet: null, pick: 0, step: 0, toast: null, fav: null };
+  const leave = (nodes) => nodes.filter(Boolean).forEach((el) => {
+    el.classList.remove('is-entering'); el.classList.add('is-leaving'); el.inert = true;
+    [el, ...el.querySelectorAll('[id]')].forEach((x) => x.removeAttribute('id'));
+    document.body.append(el);
+    const off = () => el.remove(); el.addEventListener('animationend', (e) => { if (e.target === el) off(); }); setTimeout(off, 600);
+  });
+  const enter = (els, x, y) => els.forEach((el, i) => { el.classList.add('mm-enter'); el.style.setProperty('--i', Math.min(i, 7)); el.style.setProperty('--dx', x); el.style.setProperty('--dy', y); });
+  const beforeDraw = () => { if (drawn.sheet && !S.sheet) leave([...document.querySelectorAll('#app > .mm-scrim, #app > .mm-sheet')]); };
+  const afterDraw = (rt) => {
+    const key = `${rt.name}-${rt.arg || ''}`, screen = $app.firstElementChild, all = (q) => [...screen.querySelectorAll(q)];
+    if (key !== drawn.route) {
+      const by = (DEPTH[rt.name] || 0) - drawn.depth;
+      const parts = [...screen.children].filter((el) => !el.matches('.mm-topbar, .mm-actionbar')).flatMap((el) => (el.matches('.mm-stack') ? [...el.children] : [el]));
+      if (drawn.route) enter(parts, by > 0 ? 'var(--s-6)' : by < 0 ? 'calc(var(--s-6) * -1)' : '0px', by ? '0px' : 'var(--s-4)');
+    } else if (rt.name === 'library' && S.pick !== drawn.pick) enter(all('.mm-picks__main > :not(:last-child)'), '0px', S.pick > drawn.pick ? 'var(--s-6)' : 'calc(var(--s-6) * -1)');
+    else if (rt.name === 'cook' && S.step !== drawn.step) enter(all('[aria-live], .mm-timers'), S.step > drawn.step ? 'var(--s-8)' : 'calc(var(--s-8) * -1)', '0px');
+    if (S.sheet && S.sheet !== drawn.sheet) document.querySelectorAll('#app > .mm-scrim, #app > .mm-sheet').forEach((el) => el.classList.add('is-entering'));
+    if (S.toast && S.toastKey !== drawn.toast) document.querySelector('#app > .mm-toast')?.classList.add('is-entering');
+    if (drawn.fav) { all('[data-action=fav][aria-pressed=true] svg').forEach((el) => el.classList.add('mm-popped')); drawn.fav = null; }
+    Object.assign(drawn, { route: key, depth: DEPTH[rt.name] || 0, sheet: S.sheet, pick: S.pick, step: S.step, toast: S.toast ? S.toastKey : null });
+  };
+  /* Bars and the rail travel from where they were instead of jumping */
+  const TRAVEL = [['.mm-progress > span', 'width'], ['.mm-rail__seg', 'top']];
+  const travelFrom = () => TRAVEL.map(([q, p]) => document.querySelector('#app ' + q)?.style[p]);
+  const travel = (from) => TRAVEL.forEach(([q, p], i) => { const el = document.querySelector('#app ' + q), to = el?.style[p];
+    if (!el || !from[i] || from[i] === to) return;
+    el.style[p] = from[i]; el.getBoundingClientRect(); el.style[p] = to; });
+
   let toastTimer;
   const render = () => {
     document.documentElement.dataset.theme = S.theme;
     const rt = route();
     const out = screens[rt.name](rt.arg);
+    const from = travelFrom(); beforeDraw();
     $app.innerHTML = `<div class="mm-screen${out.fit ? ' mm-screen--fit' : ''}">${out.html}</div>${out.tab ? M.tabbar(out.tab) : ''}${S.sheet && sheets[S.sheet] ? sheets[S.sheet]() : ''}${S.toast ? M.toast(S.toast, { undo: !!S.undo }) : ''}`;
     bindDrag();
     document.querySelectorAll('.mm-field textarea').forEach(grow);
@@ -628,15 +662,17 @@
     if (picksEl) picksEl.classList.toggle('mm-picks--scroll', document.documentElement.scrollHeight > window.innerHeight + 2);
     const bar = document.querySelector('meta[name=theme-color]');
     if (bar) bar.content = getComputedStyle(document.body).backgroundColor;
+    travel(from); afterDraw(rt);
   };
   const grow = (el) => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
   /* Toasts come and go on their own, so they never redraw the screen under someone who is typing. */
   const paintToast = () => {
-    document.querySelector('#app > .mm-toast')?.remove();
-    if (S.toast) $app.insertAdjacentHTML('beforeend', M.toast(S.toast, { undo: !!S.undo }));
+    const old = document.querySelector('#app > .mm-toast');
+    if (S.toast) { old?.remove(); $app.insertAdjacentHTML('beforeend', M.toast(S.toast, { undo: !!S.undo })); $app.lastElementChild.classList.add('is-entering'); drawn.toast = S.toastKey; }
+    else { leave([old]); drawn.toast = null; }
   };
   const toast = (msg, undo) => {
-    S.toast = msg; S.undo = undo || null; clearTimeout(toastTimer);
+    S.toast = msg; S.toastKey = (S.toastKey || 0) + 1; S.undo = undo || null; clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { S.toast = null; S.undo = null; paintToast(); }, 5000);
   };
   const go = (h) => { if (location.hash === h) render(); else location.hash = h; };
@@ -650,7 +686,7 @@
     filter: (k) => { S.filters[k] = !S.filters[k]; },
     'filter-off': (k) => { S.filters[k] = false; },
     'clear-filters': () => { S.filters = {}; },
-    fav: (id) => { const r = R(id); r.fav = !r.fav; save(); toast(r.fav ? 'Added to favourites' : 'Removed from favourites', () => { r.fav = !r.fav; save(); }); },
+    fav: (id) => { const r = R(id); r.fav = !r.fav; drawn.fav = r.fav; save(); toast(r.fav ? 'Added to favourites' : 'Removed from favourites', () => { r.fav = !r.fav; save(); }); },
     servings: (d) => { const id = currentId(); const r = R(id); S.servings[id] = Math.max(1, Math.min(24, (S.servings[id] || r.servings) + +d)); },
     step: (d) => { S.step = Math.max(0, S.step + +d); },
     timer: (key) => {

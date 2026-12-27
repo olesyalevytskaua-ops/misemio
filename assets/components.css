@@ -252,10 +252,10 @@ a { color: inherit; }
 .mm-stat b { font-family: var(--font-display); font-style: italic; font-weight: 400; font-size: var(--type-display-m); color: var(--text-strong); line-height: 1; }
 
 /* ---- Sheet ---------------------------------------------------------------- */
-.mm-scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; animation: mm-fade var(--dur-base) var(--ease); }
+.mm-scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; }
 .mm-sheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: var(--screen-max); z-index: 41;
             background: var(--bg); padding: var(--s-5) var(--gutter) calc(var(--s-6) + env(safe-area-inset-bottom));
-            border-top: var(--border) solid var(--line); animation: mm-up var(--dur-base) var(--ease); max-height: 86dvh; overflow: auto; }
+            border-top: var(--border) solid var(--line); max-height: 86dvh; overflow: auto; }
 .mm-sheet__grip { width: 36px; height: 3px; background: var(--line); margin: 0 auto var(--s-4); }
 .mm-option { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; border: 0;
              border-bottom: var(--border) solid var(--line); background: transparent; cursor: pointer; text-align: left;
@@ -266,7 +266,7 @@ a { color: inherit; }
 .mm-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + var(--s-4));
             width: calc(100% - 2 * var(--gutter)); max-width: calc(var(--screen-max) - 2 * var(--gutter)); z-index: 50;
             background: var(--text); color: var(--bg); display: flex; align-items: center; gap: var(--s-3);
-            padding: 0 var(--s-2) 0 var(--s-4); min-height: 52px; font-size: var(--type-body-s); animation: mm-up var(--dur-base) var(--ease); }
+            padding: 0 var(--s-2) 0 var(--s-4); min-height: 52px; font-size: var(--type-body-s); }
 .mm-toast button { margin-left: auto; min-height: var(--hit); padding: 0 var(--s-3); border: 0; background: transparent; color: inherit;
             font-family: var(--font-label); font-size: var(--type-label); letter-spacing: var(--track-label); text-decoration: underline; cursor: pointer; }
 
@@ -311,6 +311,20 @@ a { color: inherit; }
 .mm-splash.is-leaving .mm-splash__bg { animation: mm-splash-out var(--dur-slow) var(--ease) both; }
 .mm-splash.is-leaving .mm-splash__inner { animation: mm-lift var(--dur-slow) var(--ease) both; }
 
+/* ---- Motion ----------------------------------------------------------
+   Only opacity and transform move. In: slow. Out: base, the same path backwards. Never on a plain redraw. */
+.mm-screen { overflow-x: clip; }
+.mm-enter { animation: mm-enter var(--dur-slow) var(--ease) backwards; animation-delay: calc(var(--dur-fast) * .35 * var(--i, 0)); }
+.mm-popped { animation: mm-pop var(--dur-slow) var(--ease); }
+.mm-scrim.is-entering { animation: mm-fade var(--dur-slow) var(--ease); }
+.mm-scrim.is-leaving { animation: mm-fade var(--dur-base) ease-in-out reverse forwards; }
+.mm-sheet.is-entering { animation: mm-sheet var(--dur-slow) var(--ease); }
+.mm-sheet.is-leaving { animation: mm-sheet var(--dur-base) ease-in-out reverse forwards; }
+.mm-toast.is-entering { animation: mm-up var(--dur-slow) var(--ease); }
+.mm-toast.is-leaving { animation: mm-up var(--dur-base) ease-in-out reverse forwards; }
+
+@keyframes mm-enter { from { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 0px)); } }
+@keyframes mm-sheet { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
 @keyframes mm-splash-bg  { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: scale(1); } }
 @keyframes mm-splash-out { to { transform: scale(1.04); } }
 @keyframes mm-lift { to { transform: translateY(-24px); opacity: 0; } }

@@ -27,7 +27,7 @@ Light = Option B (paper bg, deep sage actions). Dark = Option C (deep sage bg, c
 Cormorant Garamond italic (display 44/32/24, serif 18) · DM Sans (body 15, small 13) · DM Mono uppercase tracked 0.16em (labels 10/11, buttons 13 @0.2em, tabs 9).
 
 ## Spacing / size / motion
-4-pt scale --s-1…--s-14; gutter 24. Hit 44, primary control 60, tab bar 84, column max 430. Radius 0. Motion 120/240/420ms, ease cubic-bezier(.2,.7,.2,1).
+4-pt scale --s-1…--s-14; gutter 24. Hit 44, primary control 60, tab bar 84, column max 430. Radius 0. Motion 120/240/420ms, ease cubic-bezier(.2,.7,.2,1). In: slow. Out: base, the same path backwards. Deeper screens come from the right, back from the left, tabs from below. Only what is new moves.
 
 ## Components (MM.*)
 button (primary/accent/secondary/ghost, m/l) · fileButton (opens the photo or file picker) · iconButton · chip/chips · tag · segmented · stepper · toggle · timer (cook-mode countdown; idle/running/paused/done) · check · searchField · textField · textArea · preview (a picked screenshot, shown whole) · thumb · photo (placeholder: letter + tone 1–4, sprig + caption ≥100px) · monogram · topbar · section · listRow/list · indexRow (contents-page row: number = drag handle, serif title, count, arrow; add variant) · stats · dataRow · progress · empty · tabbar (Library, Collections, Import, Menu, Me; active = solid tile) · rail · sheet/option · toast (undo) · actionbar · splash (welcome screen on app open; --splash-bg per theme, wordmark --type-wordmark 84px, entrance animation on motion tokens).
