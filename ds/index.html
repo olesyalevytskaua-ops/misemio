@@ -108,6 +108,8 @@
     ['Button', `${M.button('Start cooking', { size: 'l', trailing: 'arrow', block: true })}${M.button('Accent', { variant: 'accent' })}${M.button('+ Menu', { variant: 'secondary' })}${M.button('View all', { variant: 'ghost' })}${M.button('Disabled', { disabled: true })}`,
       "MM.button('Start cooking', {\n  variant: 'primary' | 'accent' | 'secondary' | 'ghost',\n  size: 'm' | 'l', trailing: 'arrow',\n  href | action, block })",
       ['One <b>primary</b> per screen. Large (60px) for the main action, bottom of the content.', 'Accent: max one per screen. In dark mode the primary already uses chartreuse.', 'Label is a verb, sentence case in source — the component uppercases and tracks it.', 'Trailing icon only for “go forward” (arrow) or “finish” (check).']],
+    ['File button', `<div class="mm-pair" style="width:100%">${M.fileButton('Scan', { icon: 'scan' })}${M.button('Paste text', { variant: 'secondary', leading: 'paste', block: true, center: true })}</div>`,
+      "MM.fileButton('Scan', { action, accept: 'image/*',\n  multiple, icon: 'scan' })\n<div class=\"mm-pair\"> two equal buttons </div>", ['Opens the photo or file picker. On a phone that includes the camera.', 'Scan and Paste text sit side by side above the recipe form. Reading happens on the device; the line under them says so, then says what was found.', 'Whatever is found lands in editable fields, with Undo. A name typed by hand is never replaced.']],
     ['Icon button', `<div class="mm-row">${M.iconButton('search', 'Search')}${M.iconButton('back', 'Back')}${M.iconButton('heart', 'Favourite', { pressed: true })}${M.iconButton('shuffle', 'Shuffle')}${M.iconButton('close', 'Close')}</div>`,
       "MM.iconButton('heart', 'Add to favourites', {\n  action: 'fav', pressed: true })",
       ['Always 44 × 44. The second argument is the accessible name — required.', 'Toggle state via <code>pressed</code> (fills the icon).']],
@@ -126,7 +128,8 @@
       ['One field searches names, ingredients and notes. The placeholder says so — no extra buttons.', 'Results explain the match (“Ingredient: lemon”).']],
     ['Text field', `<div style="width:100%">${M.textField('', { placeholder: 'https://', label: 'Recipe link', icon: 'link' })}</div>`, "MM.textField(value, { id, placeholder, label, icon })", ['Label is required (visually hidden when the placeholder is enough).', 'Text is <code>--type-input</code> (16px): iPhones zoom the page on anything smaller.', 'Also takes <code>type</code>, <code>inputmode</code>, <code>autocomplete</code> and <code>maxlength</code>, so the phone shows the right keyboard.']],
     ['Text area', `<div style="width:100%">${M.textArea('Warm the oil with the sliced garlic over low heat.', { label: 'Step 1' })}</div>`, "MM.textArea(value, { id, placeholder, label })", ['Cooking steps and notes. Starts at one line and grows with the text, no inner scroll.']],
-    ['Preview', `<div style="width:100%">${M.preview({ src: '../docs/screens/recipe.jpg', alt: 'A recipe screenshot' })}</div>`, "MM.preview({ src, alt })", ['The screenshot someone picked, shown whole above the form. Never cropped.']],
+    ['Preview', `<div style="width:100%">${M.preview({ src: '../docs/screens/recipe.jpg', alt: 'A recipe screenshot' })}</div>`, "MM.preview({ src, alt, full })", ['A kept photo or screenshot on the recipe page, never cropped.', '<code>full</code>: at reading size, however tall it is.']],
+    ['Thumb', `<div class="mm-thumbs" style="width:100%">${M.thumb({ src: '../docs/screens/recipe.jpg', alt: 'photo 1' })}${M.thumb({ src: '../docs/screens/cook-mode.jpg', alt: 'photo 2' })}</div>`, "<div class=\"mm-thumbs\">\n  MM.thumb({ src, alt, action, data })", ['Photos and screenshots in the recipe form, three across. Each has its own remove button, with Undo.', 'Shown whole and at reading size on the recipe page (Preview, <code>full</code>).']],
     ['Picks layout', '<p class="mm-body-s">See Library in the app.</p>', '<div class="mm-picks">\n  rail + .mm-picks__main > .mm-picks__photo', ['Library only. The photo takes the space that is left, so title and Start cooking always fit on one screen.', 'If a screen is too short, <code>mm-picks--scroll</code> gives scrolling back to the page.']],
     ['Photo placeholder', `<div style="width:100%">${M.photo({ letter: 'Lemon', h: 220, caption: 'No photo yet' })}</div><div class="mm-row">${[1, 2, 3, 4].map((t) => M.photo({ letter: 'abcd'[t - 1], tone: t, w: 60, h: 60 })).join('')}${M.photo({ letter: 'm', tone: 2, w: 44, h: 44 })}</div>`,
       "MM.photo({ letter: recipe.name, tone: 1-4,\n  w: '100%' | px, h: px, caption, captionRight })",
@@ -263,7 +266,7 @@
 
   async function audit() {
     const out = document.getElementById('audit-out');
-    const files = ['../assets/app.js', '../assets/ui.js', '../assets/components.css', '../index.html'];
+    const files = ['../assets/app.js', '../assets/scan.js', '../assets/shots.js', '../assets/ui.js', '../assets/components.css', '../index.html'];
     const rows = [];
     for (const f of files) {
       try {

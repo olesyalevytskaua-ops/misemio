@@ -27,7 +27,7 @@
     theme: store.get('theme', 'light'),
     pick: 0, q: '', sort: 'added', filters: {}, sheet: null, servings: {}, step: 0, timers: {},
     groceryView: 'aisle', toast: null, undo: null, draft: store.get('draft', null), addDay: 'Any day', addMenu: null,
-    ticks: {}, from: '#library', shot: null, email: '', formError: ''
+    ticks: {}, from: '#library', shots: [], shotUrls: {}, scan: null, email: '', formError: ''
   };
   const save = () => {
     const ok = ['recipes', 'collections', 'menus', 'activeMenu', 'grocery', 'theme'].map((k) => store.set(k, S[k])).every(Boolean);
@@ -81,8 +81,11 @@
   const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
   const fmtTime = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`);
   const facts = (r) => [r.time ? fmtTime(r.time) : '', r.kcal ? `${r.kcal} kcal` : ''].filter(Boolean);
-  const metaOf = (r) => { const f = [hasAmounts(r) ? plural(r.servings, 'portion') : '', ...facts(r)].filter(Boolean); return f.length ? f : ['Manually added']; };
-  const recipeSummary = (r) => facts(r).join(' · ') || 'Manually added';
+  const metaOf = (r) => { const f = [hasAmounts(r) ? plural(r.servings, 'portion') : '', ...facts(r)].filter(Boolean); return f.length ? f : [origin(r)]; };
+  /* Saved with only a link or a screenshot: nothing to cook from yet, and that is fine. */
+  const isSaved = (r) => !r.ingredients.length && !r.steps.length;
+  const origin = (r) => (!isSaved(r) ? 'Manually added' : r.shots ? 'Photo saved' : webUrl(r.url) ? 'Link saved' : 'Saved for later');
+  const recipeSummary = (r) => facts(r).join(' · ') || origin(r);
 
   /* ---- Today's picks: explained, not random (reason line) ------------------ */
   const picks = () => {
@@ -137,7 +140,7 @@
             ${M.photo({ letter: cur.r.name, tone: tone(cur.r), h: 220, fill: true, caption: cur.reason, captionRight: n > 1 ? 'Swipe ↑' : '', alt: cur.r.name })}
           </div>
           <div>
-            ${M.button('Start cooking', { size: 'l', href: '#recipe-' + cur.r.id, trailing: 'arrow', block: true })}
+            ${M.button(cur.r.steps.length ? 'Start cooking' : 'Open recipe', { size: 'l', href: '#recipe-' + cur.r.id, trailing: 'arrow', block: true })}
           </div>
         </main>
       </div>` };
@@ -189,30 +192,43 @@
   };
 
   /* ---- Recipe --------------------------------------------------------------- */
+  const mainAction = (r) => (r.steps.length ? M.button('Start cooking', { size: 'l', href: '#cook-' + r.id, trailing: 'arrow', block: true })
+    : webUrl(r.url) ? M.button('Open link', { size: 'l', href: r.url, trailing: 'link', block: true })
+      : M.button('Add details', { size: 'l', href: '#edit-' + r.id, trailing: 'arrow', block: true }));
+  const shotsHtml = (r) => {
+    if (!r.shots) return '';
+    const urls = S.shotUrls[r.shotKey];
+    if (!urls) window.MM_SHOTS.get(r.shotKey).catch(() => []).then((blobs) => { S.shotUrls[r.shotKey] = blobs.map((b) => URL.createObjectURL(b)); if (currentId() === r.id && route().name === 'recipe') render(); });
+    return M.section(r.shots === 1 ? 'Your photo' : 'Your photos') + (urls || []).map((src, i) => M.preview({ src, alt: `${r.name}, photo ${i + 1}`, full: true })).join('')
+      + (urls && !urls.length ? '<p class="mm-body-s">This device no longer has the picture.</p>' : '');
+  };
   screens.recipe = (id) => {
     const r = R(id); if (!r) return screens.notfound();
     const sv = S.servings[id] || r.servings; const f = sv / r.servings;
     const n = r.nutrition || {};
     return { tab: null, html: `
       ${M.topbar({ left: M.iconButton('back', 'Back', { href: S.from }), right: `<div class="mm-row" style="gap:0">${M.iconButton('edit', 'Edit recipe', { href: '#edit-' + r.id })}${M.iconButton('heart', r.fav ? 'Remove from favourites' : 'Add to favourites', { action: 'fav', data: r.id, pressed: r.fav })}</div>` })}
-      <div style="margin-top:var(--s-3)">${M.photo({ letter: r.name, tone: tone(r), h: 320, caption: 'No photo yet', alt: r.name })}</div>
+      ${r.shots ? '' : `<div style="margin-top:var(--s-3)">${M.photo({ letter: r.name, tone: tone(r), h: isSaved(r) ? 180 : 320, caption: 'No photo yet', alt: r.name })}</div>`}
       <article class="mm-pad mm-stack" style="gap:var(--s-3);padding-top:var(--s-6);padding-bottom:var(--s-14)">
         ${M.label(r.source)}
         ${M.display(r.name)}
         ${facts(r).length ? M.meta([r.time ? fmtTime(r.time) : '', r.kcal ? `${r.kcal} kcal per portion` : ''].filter(Boolean)) : ''}
         ${r.blurb ? M.serif(r.blurb) : ''}
-        ${webUrl(r.url) ? `<div>${M.button('Open the original', { variant: 'secondary', href: r.url, trailing: 'link' })}</div>` : ''}
-        ${M.section('Ingredients')}
+        ${webUrl(r.url) && r.steps.length ? `<div>${M.button('Open the original', { variant: 'secondary', href: r.url, trailing: 'link' })}</div>` : ''}
+        ${isSaved(r) ? `<p class="mm-body-s">Saved for later. Add a note, photos, ingredients or steps whenever you like.</p><div>${M.button('Add details', { variant: 'secondary', href: '#edit-' + r.id })}</div>` : ''}
+        ${r.steps.length ? '' : shotsHtml(r)}
+        ${r.ingredients.length ? M.section('Ingredients') : ''}
         ${!hasAmounts(r) ? '' : `<div class="mm-row" style="justify-content:space-between">${M.label('Cooking for')}${M.stepper(sv, sv === 1 ? 'portion' : 'portions', { action: 'servings', label: 'Portions' })}</div>`}
         <div>${r.ingredients.map((x, k) => M.check(x[0], { qty: qty(x[1], x[2], f), action: 'tick', data: `${id}:${k}`, checked: !!S.ticks[`${id}:${k}`] })).join('')}</div>
-        ${M.section('Method')}
+        ${r.steps.length ? M.section('Method') : ''}
         <ol class="mm-list mm-stack" style="gap:var(--s-4)">${r.steps.map((s, k) => `<li class="mm-row" style="align-items:flex-start;gap:var(--s-4)">${M.label(String(k + 1).padStart(2, '0'), { strong: true, tag: 'span' })}<p class="mm-body">${M.esc(s)}</p></li>`).join('')}</ol>
+        ${r.steps.length ? shotsHtml(r) : ''}
         ${!r.kcal ? '' : `${M.section('Nutrition · per portion')}
         <dl style="margin:0">${[['Energy', r.kcal + ' kcal'], ['Protein', (n.protein ?? '–') + ' g'], ['Carbohydrate', (n.carbs ?? '–') + ' g'], ['  of which sugars', (n.sugars ?? '–') + ' g'], ['Fat', (n.fat ?? '–') + ' g'], ['Fibre', (n.fibre ?? '–') + ' g'], ['Salt', (n.salt ?? '–') + ' g']].map(([k, v]) => M.dataRow(k, v)).join('')}</dl>
         <p class="mm-body-s">Estimated from the ingredients. Adjust in the recipe if you know better.</p>`}
         ${r.note ? M.section('Your note') + M.serif(r.note) : ''}
       </article>
-      ${M.actionbar(M.button('+ Menu', { variant: 'secondary', size: 'l', action: 'open-sheet', data: 'addmenu' }) + M.button('Start cooking', { size: 'l', href: '#cook-' + r.id, trailing: 'arrow', block: true }))}` };
+      ${M.actionbar(M.button('+ Menu', { variant: 'secondary', size: 'l', action: 'open-sheet', data: 'addmenu' }) + mainAction(r))}` };
   };
 
   /* ---- Step timers: any duration named in a step becomes a timer ------------- */
@@ -290,7 +306,7 @@
   const timerHtml = (key, sec, label) => { const t = S.timers[key]; return M.timer({ key, label, left: t ? timerLeft(t) : sec, state: timerState(t) }); };
 
   screens.cook = (id) => {
-    const r = R(id); if (!r) return screens.notfound();
+    const r = R(id); if (!r?.steps.length) return screens.notfound();
     const k = Math.min(S.step, r.steps.length - 1);
     const last = k === r.steps.length - 1;
     const here = timesIn(r.steps[k]).map((t) => timerHtml(`${id}:${k}:${t.sec}`, t.sec, t.label));
@@ -342,14 +358,16 @@
       ${M.label('Import')}
       ${M.display('Add a recipe')}
       ${M.serif('From a link, a screenshot, or your own hands.')}
-      <p class="mm-body-s">For now you write the recipe down and we keep the link with it. Reading pages and screenshots for you comes later.</p>
       ${M.section('Paste a link')}
       ${M.textField('', { id: 'link', placeholder: 'https://', label: 'Recipe link', icon: 'link', type: 'url' })}
+      ${M.textField('', { id: 'link-name', placeholder: 'Name it, if you like', label: 'Recipe name, optional' })}
       ${S.formError ? `<p class="mm-body-s" role="alert">${M.esc(S.formError)}</p>` : ''}
-      ${M.button('Start from link', { size: 'l', action: 'import-link', trailing: 'arrow', block: true })}
+      ${M.button('Save link', { size: 'l', action: 'save-link', trailing: 'check', block: true })}
+      ${M.button('Add the recipe now', { variant: 'secondary', action: 'import-link', block: true })}
+      <p class="mm-body-s">The link alone is enough. Ingredients and steps can wait.</p>
       ${M.section('Or')}
       ${M.list([
-        `<li><label class="mm-listrow" style="cursor:pointer">${M.icon('image')}<span class="mm-listrow__body"><span class="mm-listrow__title">From a screenshot</span>${M.label('Keep it in view while you write', { tag: 'span' })}</span><input type="file" accept="image/*" class="mm-sr" data-action="import-shot"><span class="mm-listrow__chev">${M.icon('chev', { size: 's' })}</span></label></li>`,
+        `<li><label class="mm-listrow" style="cursor:pointer">${M.icon('image')}<span class="mm-listrow__body"><span class="mm-listrow__title">From a screenshot</span>${M.label('Keep it as it is, or let us read it', { tag: 'span' })}</span><input type="file" accept="image/*" multiple class="mm-sr" data-action="import-shot"><span class="mm-listrow__chev">${M.icon('chev', { size: 's' })}</span></label></li>`,
         M.listRow({ href: '#import-manual', title: 'Write it yourself', metaText: 'Start from a blank page', media: M.icon('text') })
       ])}
     </div>` });
@@ -365,6 +383,44 @@
       })).join('')}
       ${M.button('Add another ' + label.toLowerCase(), { variant: 'secondary', action: 'manual-add-row', data: kind, block: true })}
     </div>`;
+  const scanStatus = () => {
+    if (S.scan) return `<div class="mm-stack" style="gap:var(--s-2)">${M.label(S.scan.pct < 13 ? 'Getting ready' : 'Reading your photo')}${M.progress(S.scan.pct, { label: 'Reading' })}</div>`;
+    return `<p class="mm-body-s">${M.esc(S.draft?.read || S.draft?.id ? 'Scan or paste to add ingredients and steps. Photos are read on this phone and never uploaded.' : 'Photos are read on this phone and never uploaded. Nothing here is required: save now and add the rest any time.')}</p>`;
+  };
+  const paintScan = () => { const el = document.getElementById('scan'); if (el) el.innerHTML = scanStatus(); };
+  /* Adds what was found to what is already there; a name, time or portions typed by hand are never replaced. */
+  const fillDraft = (d, text) => {
+    const x = window.MM_SCAN.parse(text); const before = JSON.parse(JSON.stringify(d));
+    if (!x.ingredients.length && !x.steps.length) { d.read = S.shots.length ? 'No recipe text found. The screenshot is kept, so you can save it as it is.' : 'No recipe found in that text.'; saveDraft(); return; }
+    if (!d.name.trim()) d.name = x.name;
+    if (!d.time && x.time) d.time = String(x.time);
+    if (x.servings && d.servings === 2) d.servings = x.servings;
+    const add = (now, more) => { const all = [...now.filter((s) => s.trim()), ...more]; return all.length ? all : ['']; };
+    d.ingredientLines = add(d.ingredientLines, x.ingredients); d.stepLines = add(d.stepLines, x.steps); d.error = '';
+    d.read = `Found ${plural(x.ingredients.length, 'ingredient')} and ${plural(x.steps.length, 'step')}. Check the amounts: fractions are easy to misread.`;
+    saveDraft(); toast('Recipe filled in', () => { if (S.draft === d) { Object.assign(d, before); saveDraft(); } });
+  };
+  const setShots = (blobs) => { S.shots.forEach((x) => URL.revokeObjectURL(x.url)); S.shots = blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) })); };
+  const keepDraftShots = () => window.MM_SHOTS.put('draft', S.shots.map((x) => x.blob)).catch(() => { /* still in memory */ });
+  /* keep: add the pictures to the recipe as well as reading them */
+  const addShots = async (files) => {
+    const d = S.draft; const more = await Promise.all(files.map(window.MM_SHOTS.shrink));
+    if (S.draft !== d) return false;
+    setShots([...S.shots.map((x) => x.blob), ...more]); keepDraftShots(); render(); return true;
+  };
+  const stopScan = () => { S.scanRun = null; S.scan = null; };
+  const scan = async (files, keep = true) => {
+    const d = S.draft; if (!d || !files.length) return;
+    const run = {}; S.scanRun = run; S.scan = { pct: 0 }; d.error = ''; render();
+    try {
+      if (keep && !(await addShots(files))) return;
+      const text = await window.MM_SCAN.read(files, (pct) => { if (S.scanRun === run && S.draft === d) { S.scan = { pct }; paintScan(); } });
+      if (S.scanRun !== run) return;
+      if (S.draft === d) fillDraft(d, text);
+    } catch (e) { d.read = navigator.onLine === false ? 'The first scan needs a connection. After that it works offline.' : 'That photo could not be read. Try a JPEG or PNG, or paste the text.'; }
+    finally { if (S.scanRun === run) S.scan = null; }
+    if (S.draft === d && /^(import-manual|edit)$/.test(route().name)) render();
+  };
   const recipeForm = () => {
     const d = S.draft;
     return { tab: null, html: `
@@ -372,10 +428,18 @@
       <div class="mm-pad mm-stack" style="gap:var(--s-4);padding-top:var(--s-4);padding-bottom:var(--s-14)">
         ${M.label(d.source)}
         ${M.display(d.id ? 'Make it yours' : 'Write a recipe')}
-        ${S.shot && !d.id ? M.preview({ src: S.shot, alt: 'Your screenshot' }) : ''}
+        <div class="mm-stack" style="gap:var(--s-3)">
+          <div class="mm-pair">${M.fileButton('Scan', { action: 'scan', accept: 'image/*', multiple: true, icon: 'scan', disabled: !!S.scan })}${M.button('Paste text', { variant: 'secondary', action: 'paste-recipe', leading: 'paste', block: true, center: true })}</div>
+          <div id="scan" aria-live="polite">${scanStatus()}</div></div>
         ${M.textField(d.name, { id: 'draft-name', placeholder: 'Recipe name', label: 'Recipe name' })}
         <div class="mm-row" style="justify-content:space-between">${M.label('Makes')}${M.stepper(d.servings, d.servings === 1 ? 'portion' : 'portions', { action: 'draft-servings', label: 'Portions' })}</div>
         ${M.textField(d.time, { id: 'draft-time', placeholder: 'Minutes, if you know', label: 'Cooking time in minutes', icon: 'timer', inputmode: 'numeric' })}
+        ${M.section('Photos and screenshots')}
+        ${S.shots.length ? `<div class="mm-thumbs">${S.shots.map((x, i) => M.thumb({ src: x.url, alt: `photo ${i + 1}`, action: 'shot-remove', data: String(i) })).join('')}</div>` : ''}
+        ${M.fileButton(S.shots.length ? 'Add another photo' : 'Add a photo', { action: 'shots-add', accept: 'image/*', multiple: true, icon: 'image' })}
+        ${S.shots.length && !S.scan && !d.ingredientLines.some((s) => s.trim()) ? `<div>${M.button('Read the text', { variant: 'ghost', action: 'scan-kept' })}</div>` : ''}
+        ${M.section('Link')}
+        ${M.textField(d.url, { id: 'draft-link', placeholder: 'https://', label: 'Link to the original', icon: 'link', type: 'url' })}
         ${lineFields(d.ingredientLines, 'ingredient', 'Ingredient', 'e.g. 150 g oats')}
         ${lineFields(d.stepLines, 'step', 'Step', 'e.g. Simmer for 5 minutes')}
         ${M.section('Your note')}
@@ -388,13 +452,14 @@
       ${M.actionbar(`<div class="mm-stack" style="flex:1;gap:var(--s-2)">${d.error ? `<p class="mm-body-s" role="alert">${M.esc(d.error)}</p>` : ''}${M.button(d.id ? 'Save changes' : 'Save to library', { size: 'l', action: 'draft-save', trailing: 'check', block: true })}</div>`)}` };
   };
   screens['import-manual'] = () => {
-    if (!S.draft || S.draft.id) S.draft = newDraft('From my kitchen');
+    if (!S.draft || S.draft.id) { S.draft = newDraft('From my kitchen'); setShots([]); }
     return recipeForm();
   };
   screens.edit = (id) => {
     const r = R(id); if (!r) return screens.notfound();
-    if (S.draft?.id !== id) S.draft = { ...newDraft(r.source), id, name: r.name, servings: r.servings || 2, time: r.time ? String(r.time) : '', note: r.note || '',
-      ingredientLines: r.ingredients.map(ingredientLine), stepLines: [...r.steps], cols: [...(r.collections || [])] };
+    if (S.draft?.id !== id) { stopScan(); setShots([]); S.draft = { ...newDraft(r.source), id, name: r.name, servings: r.servings || 2, time: r.time ? String(r.time) : '', note: r.note || '',
+      ingredientLines: r.ingredients.length ? r.ingredients.map(ingredientLine) : ['', '', ''], stepLines: r.steps.length ? [...r.steps] : [''], url: r.url || '', cols: [...(r.collections || [])] };
+      if (r.shots) { const d = S.draft; window.MM_SHOTS.get(r.shotKey).catch(() => []).then((b) => { if (S.draft === d) { setShots([...b, ...S.shots.map((x) => x.blob)]); render(); } }); } }
     return recipeForm();
   };
 
@@ -508,7 +573,7 @@
       ${M.section('Your recipes are yours')}
       <p class="mm-body-s">Everything stays on this device. Keep a backup file somewhere safe, or use it to move to another phone.</p>
       ${M.button('Save a backup file', { variant: 'secondary', action: 'export', block: true })}
-      <label class="mm-btn mm-btn--secondary mm-btn--block mm-btn--center mm-btn--file"><span>Restore from a backup</span><input type="file" accept=".json,application/json" class="mm-sr" data-action="restore"></label>
+      ${M.fileButton('Restore from a backup', { action: 'restore', accept: '.json,application/json' })}
       ${M.section('Sample recipes')}
       ${sampleCount() ? M.button('Remove sample recipes', { variant: 'ghost', action: 'samples-remove' }) : ''}
       ${sampleCount() < D.recipes.length ? M.button('Bring back sample recipes', { variant: 'ghost', action: 'samples-restore' }) : ''}
@@ -621,34 +686,54 @@
     'grocery-check': (name) => { const m = menu(); const c = S.grocery[m.id] || (S.grocery[m.id] = {}); c[name] = !c[name]; save(); },
     'newcol-go': () => { const v = (document.getElementById('col-name')?.value || '').trim(); if (!v) return; const c = { id: 'c' + Date.now(), name: v }; S.collections.push(c); S.sheet = null; save();
       toast(`Created “${v}”`, () => { S.collections = S.collections.filter((x) => x !== c); save(); }); },
-    'import-link': () => { const u = webUrl(field('link')); if (!u) { S.formError = 'Paste a full link, starting with https://'; focusField('link'); return; }
-      startDraft('From ' + u.hostname.replace(/^www\./, ''), u.href); },
+    'save-link': () => { const u = linkIn(field('link')); if (!u) { S.formError = 'Paste a link first.'; focusField('link'); return; }
+      const host = u.hostname.replace(/^www\./, '');
+      const r = blankRecipe({ name: field('link-name') || `Recipe from ${host}`, source: 'From ' + host, url: u.href });
+      keepRecipe(r, 'Link saved'); },
+    'scan-kept': () => { scan(S.shots.map((x) => x.blob), false); },
+    'shot-remove': (i) => { const old = S.shots.map((x) => x.blob); setShots(old.filter((_, k) => k !== +i)); keepDraftShots(); const d = S.draft;
+      toast('Photo removed', () => { if (S.draft === d) { setShots(old); keepDraftShots(); } }); },
+    'import-link': () => { const u = linkIn(field('link')); const name = field('link-name'); if (!u) { S.formError = 'Paste a link first.'; focusField('link'); return; }
+      startDraft('From ' + u.hostname.replace(/^www\./, ''), u.href); S.draft.name = name; saveDraft(); },
     'manual-add-row': (kind) => {
       const rows = kind === 'ingredient' ? S.draft.ingredientLines : S.draft.stepLines;
       focusField(`manual-${kind}-${rows.push('') - 1}`); saveDraft();
     },
+    'paste-recipe': async () => {
+      let text = ''; try { text = await navigator.clipboard.readText(); } catch (e) { /* the browser said no */ }
+      if (text.trim()) fillDraft(S.draft, text); else { S.draft.read = 'Copy the recipe text first, then tap Paste text and allow it.'; saveDraft(); }
+    },
     'draft-servings': (d) => { S.draft.servings = Math.max(1, Math.min(24, S.draft.servings + +d)); saveDraft(); },
     'draft-col': (id) => { const c = S.draft.cols; const i = c.indexOf(id); i >= 0 ? c.splice(i, 1) : c.push(id); saveDraft(); },
-    'draft-save': () => {
+    'draft-save': async () => {
       const d = S.draft; if (!d) return;
       const clean = (rows) => rows.map((s) => s.trim()).filter(Boolean);
       const name = d.name.trim(), lines = clean(d.ingredientLines), steps = clean(d.stepLines);
-      const fail = (msg, id) => { d.error = msg; focusField(id); };
-      if (!name) return fail('Enter a recipe name.', 'draft-name');
-      if (!lines.length) return fail('Add at least one ingredient.', 'manual-ingredient-0');
-      if (!steps.length) return fail('Add at least one cooking step.', 'manual-step-0');
+      const fail = (msg, id) => { S.toast = null; d.error = msg; focusField(id); };
+      /* Any one thing is enough: a link, a screenshot, or just a name. */
+      if (!name && !d.url && !S.shots.length && !lines.length && !steps.length) return fail('Add any one thing first: a name, a photo or a link.', 'draft-name');
+      const link = d.url.trim() ? linkIn(d.url.trim()) : null;
+      if (d.url.trim() && !link) return fail('That link does not look right. Fix it or clear it.', 'draft-link');
+      const url = link ? link.href : ''; const host = link?.hostname.replace(/^www\./, '');
+      const title = name || (host ? `Recipe from ${host}` : S.shots.length ? 'Recipe from a screenshot' : 'Untitled recipe');
       const old = d.id ? R(d.id) : null;
-      const id = d.id || (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'recipe') + '-' + Date.now().toString(36);
-      const r = { tone: 1 + (S.recipes.length % 4), kcal: null, added: new Date().toISOString().slice(0, 10), fav: false, blurb: '', nutrition: {}, manual: true, source: d.source, url: d.url,
-        ...old, id, name, servings: d.servings, time: parseInt(d.time, 10) || null, ingredients: lines.map(parseIngredient), steps, note: d.note.trim(), collections: d.cols };
+      const base = old || blankRecipe({ name: title, source: d.source, url }); const id = base.id;
+      const blobs = S.shots.map((x) => x.blob); let shotKey = '';
+      if (blobs.length) {
+        shotKey = id + ':' + Date.now().toString(36);
+        try { await window.MM_SHOTS.put(shotKey, blobs); } catch (e) { d.error = 'This device could not keep the screenshot. Your entries are still here.'; return; }
+      }
+      const r = { ...base, url, shots: blobs.length, shotKey, name: title, servings: d.servings, time: parseInt(d.time, 10) || null, ingredients: lines.map(parseIngredient), steps, note: d.note.trim(), collections: d.cols };
       const before = S.recipes;
       const recipes = old ? before.map((x) => (x.id === id ? r : x)) : [r, ...before];
       if (!store.set('recipes', recipes)) { d.error = 'This device could not save your recipe. Your entries are still here.'; return; }
-      S.recipes = recipes; S.draft = null; S.shot = null; saveDraft(); delete S.servings[id];
+      S.recipes = recipes; S.draft = null; stopScan(); setShots([]); keepDraftShots(); saveDraft(); delete S.servings[id];
       toast(old ? 'Changes saved' : 'Saved to your library', () => { S.recipes = before; save(); if (!old) go('#library'); }); go('#recipe-' + id); },
     theme: () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; save(); },
     export: async () => {
-      const text = JSON.stringify({ app: 'misemio', version: 1, recipes: S.recipes, collections: S.collections, menus: S.menus }, null, 2);
+      const shots = {};
+      for (const r of S.recipes.filter((x) => x.shots)) { try { shots[r.shotKey] = await Promise.all((await window.MM_SHOTS.get(r.shotKey)).map(window.MM_SHOTS.toDataUrl)); } catch (e) { /* the recipe itself still goes in */ } }
+      const text = JSON.stringify({ app: 'misemio', version: 2, recipes: S.recipes, collections: S.collections, menus: S.menus, shots }, null, 2);
       const file = new File([text], `misemio-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
       if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
         try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -664,8 +749,16 @@
   };
   const field = (id) => (document.getElementById(id)?.value || '').trim();
   const focusField = (id) => requestAnimationFrame(() => document.getElementById(id)?.focus());
-  const newDraft = (source, url = '') => ({ id: null, source, url, name: '', servings: 2, time: '', note: '', ingredientLines: ['', '', ''], stepLines: [''], cols: [], error: '' });
-  const startDraft = (source, url) => { S.draft = newDraft(source, url); saveDraft(); go('#import-manual'); };
+  const newDraft = (source, url = '') => ({ id: null, source, url, name: '', servings: 2, time: '', note: '', ingredientLines: ['', '', ''], stepLines: [''], cols: [], error: '', read: '' });
+  const startDraft = (source, url) => { S.draft = newDraft(source, url); stopScan(); setShots([]); keepDraftShots(); saveDraft(); go('#import-manual'); };
+  /* Links often arrive with words around them ("Look at this: https://…") or without https:// */
+  const linkIn = (v) => { const m = v.match(/https?:\/\/\S+/i); return webUrl(m ? m[0] : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v) ? 'https://' + v : ''); };
+  const blankRecipe = ({ name, source, url }) => ({ id: (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'recipe') + '-' + Date.now().toString(36),
+    name, source, url, manual: true, tone: 1 + (S.recipes.length % 4), servings: 2, time: null, kcal: null, added: new Date().toISOString().slice(0, 10), fav: false, blurb: '', nutrition: {},
+    ingredients: [], steps: [], note: '', collections: [], shots: 0, shotKey: '' });
+  const keepRecipe = (r, message) => { const before = S.recipes; const recipes = [r, ...before];
+    if (!store.set('recipes', recipes)) { S.formError = 'This device could not save that.'; return; }
+    S.recipes = recipes; toast(message, () => { S.recipes = before; save(); go('#library'); }); go('#recipe-' + r.id); };
   const sampleCount = () => D.recipes.filter((r) => R(r.id)).length;
   const restore = async (file) => {
     try {
@@ -673,6 +766,7 @@
       const okRecipe = (r) => r && typeof r.id === 'string' && typeof r.name === 'string' && Array.isArray(r.ingredients) && r.ingredients.every((i) => Array.isArray(i) && typeof i[0] === 'string') && Array.isArray(r.steps) && r.steps.every((s) => typeof s === 'string');
       const okNamed = (c) => c && typeof c.id === 'string' && typeof c.name === 'string';
       if (!Array.isArray(x.recipes) || !x.recipes.every(okRecipe) || !(x.collections || []).every(okNamed) || !(x.menus || []).every((m) => okNamed(m) && Array.isArray(m.items))) throw new Error('shape');
+      for (const [key, list] of Object.entries(x.shots || {})) if (Array.isArray(list) && list.length) { await window.MM_SHOTS.put(key, list.map(window.MM_SHOTS.fromDataUrl)); delete S.shotUrls[key]; }
       const snap = { recipes: S.recipes, collections: S.collections, menus: S.menus, activeMenu: S.activeMenu };
       /* Add to what is here; the backup wins where both have the same item. */
       const merge = (now, then) => [...then, ...now.filter((a) => !then.some((b) => b.id === a.id))];
@@ -693,7 +787,9 @@
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.dataset.action === 'import-shot' && el.files?.[0]) { S.shot = URL.createObjectURL(el.files[0]); startDraft('From a screenshot'); return; }
+    if (el.dataset.action === 'import-shot' && el.files?.[0]) { const files = [...el.files]; startDraft('From a screenshot'); scan(files); return; }
+    if (el.dataset.action === 'shots-add' && el.files?.length) { addShots([...el.files]).catch(() => { toast('That photo could not be opened. Try a JPEG or PNG.', null); render(); }); return; }
+    if (el.dataset.action === 'scan' && el.files?.length) { scan([...el.files]); return; }
     if (el.dataset.action === 'restore' && el.files?.[0]) { restore(el.files[0]); return; }
     if (el.matches('input[type=checkbox][data-action]')) { A[el.dataset.action]?.(el.dataset.arg); render(); }
   });
@@ -701,7 +797,8 @@
     if (e.target.id === 'q') { S.q = e.target.value; const box = document.getElementById('results'); if (box) box.innerHTML = resultsHtml(); }
     if (e.target.matches('.mm-field textarea')) grow(e.target);
     if (!S.draft) return;
-    const own = { 'draft-name': 'name', 'draft-time': 'time', 'draft-note': 'note' }[e.target.id];
+    if (S.draft.error) { S.draft.error = ''; document.querySelector('.mm-actionbar [role=alert]')?.remove(); }
+    const own = { 'draft-name': 'name', 'draft-time': 'time', 'draft-note': 'note', 'draft-link': 'url' }[e.target.id];
     if (own) { S.draft[own] = e.target.value; saveDraft(); }
     const line = e.target.id?.match(/^manual-(ingredient|step)-(\d+)$/);
     if (line) { (line[1] === 'ingredient' ? S.draft.ingredientLines : S.draft.stepLines)[+line[2]] = e.target.value; saveDraft(); }
@@ -717,7 +814,7 @@
     for (let i = all.length - 1; i >= at + rows.length; i--) if (!all[i].trim()) all.splice(i, 1);
     saveDraft(); render(); focusField(`manual-${line[1]}-${at + rows.length - 1}`);
   });
-  const ENTER = { link: 'import-link', 'col-name': 'newcol-go', 'editcol-name': 'editcol-go', 'editmenu-name': 'editmenu-go', 'signin-email': 'signin-send', 'signin-code': 'signin-verify' };
+  const ENTER = { link: 'save-link', 'link-name': 'save-link', 'col-name': 'newcol-go', 'editcol-name': 'editcol-go', 'editmenu-name': 'editmenu-go', 'signin-email': 'signin-send', 'signin-code': 'signin-verify' };
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing) return;
     if (ENTER[e.target.id]) { e.preventDefault(); A[ENTER[e.target.id]](currentId()); render(); }
@@ -782,7 +879,7 @@
     const was = new URL(e.oldURL).hash || '#library';
     if (route().name === 'recipe' && !/^#(recipe|cook|edit|import)/.test(was)) S.from = was;
     if (S.draft) S.draft.error = '';
-    if (S.draft?.id && route().name !== 'edit') { S.draft = null; saveDraft(); } if (!location.hash.startsWith('#cook')) S.step = 0; render(); window.scrollTo(0, 0); });
+    if (S.draft?.id && route().name !== 'edit') { S.draft = null; setShots([]); saveDraft(); } if (!location.hash.startsWith('#cook')) S.step = 0; render(); window.scrollTo(0, 0); });
   render();
 
   /* ---- Splash: once per browser session, outside #app so re-renders don't restart it */
@@ -807,6 +904,14 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.mm-splash')) closeSplash(); });
   let seen = false; try { seen = sessionStorage.getItem('misemio.splash') === '1'; } catch (e) { /* ignore */ }
   if (!seen) showSplash();
+
+  /* ---- Screenshots: bring back the draft's, drop those no recipe uses any more */
+  (async () => {
+    try {
+      if (S.draft && !S.draft.id) { const d = S.draft; const b = await window.MM_SHOTS.get('draft'); if (b.length && S.draft === d && !S.shots.length) { setShots(b); if (route().name === 'import-manual') render(); } }
+      await window.MM_SHOTS.prune(new Set(['draft', ...S.recipes.map((r) => r.shotKey).filter(Boolean)]));
+    } catch (e) { /* no IndexedDB (private mode): recipes still work */ }
+  })();
 
   /* ---- Installable and usable without a connection (sw.js) */
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* the app works without it */ });
