@@ -129,7 +129,10 @@
     </div>`;
   };
   // Preview: a picture the user just picked, shown whole beside the form
-  const preview = ({ src, alt = '' } = {}) => `<img class="mm-preview" ${attrs({ src })} alt="${esc(alt)}">`;
+  const preview = ({ src, alt = '', full } = {}) => `<img class="mm-preview${full ? ' mm-preview--full' : ''}" ${attrs({ src })} alt="${esc(alt)}">`;
+  // Thumb: one kept photo in a form, with its own remove button. Sits in a .mm-thumbs grid
+  const thumb = ({ src, alt = '', action, data } = {}) =>
+    `<div class="mm-thumb"><img ${attrs({ src })} alt="${esc(alt)}">${iconButton('close', 'Remove ' + alt, { action, data })}</div>`;
   const monogram = ({ href } = {}) => href ? `<a class="mm-monogram" href="${esc(href)}" aria-label="Misemio home">m.</a>` : `<span class="mm-monogram" aria-hidden="true">m.</span>`;
 
   // Splash: the welcome screen on app open. Logo, wordmark, promise, one way in.
@@ -218,6 +221,6 @@
   const actionbar = (html) => `<div class="mm-actionbar">${html}</div>`;
 
   window.MM = { esc, icon, ICONS, label, display, meta, serif, button, fileButton, iconButton, chip, chips, tag, segmented, toggle, stepper, timer, clock, check,
-    searchField, textField, textArea, photo, preview, monogram, topbar, section, listRow, indexRow, list, dataRow, stats, progress, empty, tabbar, rail,
+    searchField, textField, textArea, photo, preview, thumb, monogram, topbar, section, listRow, indexRow, list, dataRow, stats, progress, empty, tabbar, rail,
     sheet, option, toast, actionbar, splash, TABS, VERSION: '1.0' };
 })();

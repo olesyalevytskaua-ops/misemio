@@ -228,6 +228,13 @@ a { color: inherit; }
 
 /* ---- Preview (picked screenshot) ------------------------------------- */
 .mm-preview { display: block; width: 100%; max-height: 60dvh; object-fit: contain; background: var(--surface); }
+.mm-preview--full { max-height: none; }
+
+/* ---- Thumbs (photos in the recipe form) ------------------------------ */
+.mm-thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.mm-thumb { position: relative; aspect-ratio: 3 / 4; background: var(--surface); }
+.mm-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.mm-thumb .mm-iconbtn { position: absolute; top: 0; right: 0; background: var(--bg); }
 
 /* ---- Progress ------------------------------------------------------------- */
 .mm-progress { height: 3px; background: var(--line); position: relative; }

@@ -128,7 +128,8 @@
       ['One field searches names, ingredients and notes. The placeholder says so — no extra buttons.', 'Results explain the match (“Ingredient: lemon”).']],
     ['Text field', `<div style="width:100%">${M.textField('', { placeholder: 'https://', label: 'Recipe link', icon: 'link' })}</div>`, "MM.textField(value, { id, placeholder, label, icon })", ['Label is required (visually hidden when the placeholder is enough).', 'Text is <code>--type-input</code> (16px): iPhones zoom the page on anything smaller.', 'Also takes <code>type</code>, <code>inputmode</code>, <code>autocomplete</code> and <code>maxlength</code>, so the phone shows the right keyboard.']],
     ['Text area', `<div style="width:100%">${M.textArea('Warm the oil with the sliced garlic over low heat.', { label: 'Step 1' })}</div>`, "MM.textArea(value, { id, placeholder, label })", ['Cooking steps and notes. Starts at one line and grows with the text, no inner scroll.']],
-    ['Preview', `<div style="width:100%">${M.preview({ src: '../docs/screens/recipe.jpg', alt: 'A recipe screenshot' })}</div>`, "MM.preview({ src, alt })", ['The screenshot someone picked, shown whole above the form. Never cropped.']],
+    ['Preview', `<div style="width:100%">${M.preview({ src: '../docs/screens/recipe.jpg', alt: 'A recipe screenshot' })}</div>`, "MM.preview({ src, alt, full })", ['A kept photo or screenshot on the recipe page, never cropped.', '<code>full</code>: at reading size, however tall it is.']],
+    ['Thumb', `<div class="mm-thumbs" style="width:100%">${M.thumb({ src: '../docs/screens/recipe.jpg', alt: 'photo 1' })}${M.thumb({ src: '../docs/screens/cook-mode.jpg', alt: 'photo 2' })}</div>`, "<div class=\"mm-thumbs\">\n  MM.thumb({ src, alt, action, data })", ['Photos and screenshots in the recipe form, three across. Each has its own remove button, with Undo.', 'Shown whole and at reading size on the recipe page (Preview, <code>full</code>).']],
     ['Picks layout', '<p class="mm-body-s">See Library in the app.</p>', '<div class="mm-picks">\n  rail + .mm-picks__main > .mm-picks__photo', ['Library only. The photo takes the space that is left, so title and Start cooking always fit on one screen.', 'If a screen is too short, <code>mm-picks--scroll</code> gives scrolling back to the page.']],
     ['Photo placeholder', `<div style="width:100%">${M.photo({ letter: 'Lemon', h: 220, caption: 'No photo yet' })}</div><div class="mm-row">${[1, 2, 3, 4].map((t) => M.photo({ letter: 'abcd'[t - 1], tone: t, w: 60, h: 60 })).join('')}${M.photo({ letter: 'm', tone: 2, w: 44, h: 44 })}</div>`,
       "MM.photo({ letter: recipe.name, tone: 1-4,\n  w: '100%' | px, h: px, caption, captionRight })",
@@ -265,7 +266,7 @@
 
   async function audit() {
     const out = document.getElementById('audit-out');
-    const files = ['../assets/app.js', '../assets/scan.js', '../assets/ui.js', '../assets/components.css', '../index.html'];
+    const files = ['../assets/app.js', '../assets/scan.js', '../assets/shots.js', '../assets/ui.js', '../assets/components.css', '../index.html'];
     const rows = [];
     for (const f of files) {
       try {

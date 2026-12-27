@@ -40,7 +40,7 @@ Misemio comes from *mise en place* ("everything in its place"). The app saves re
 | **Recipe** | Scale portions and every amount updates. Edit or delete it, tick ingredients off as you go, favourite it, add it to a menu on a chosen day. Sample recipes also show nutrition. |
 | **Cook mode** | One step at a time in large type with step progress. When a step names a time ("cover 6 minutes", "for two minutes"), a timer appears under it; a running timer follows you to other steps. Built to read from across the kitchen. |
 | **Collections** | Your own shelves, laid out like a cookbook contents page. Drag the number (or use ↑ ↓ on the keyboard) to reorder, rename or delete a shelf without losing its recipes. |
-| **Import** | Start from a link, a screenshot or a blank page. **Scan** reads one or more photos or screenshots on the phone itself, in English or Ukrainian, and **Paste text** does the same for copied text. Both sort what they find into name, portions, time, ingredients and steps, ready to correct, with Undo. The link and the screenshot stay with the form. *(Reading a recipe straight from a link is planned.)* |
+| **Import** | Start from a link, a screenshot or a blank page. **Scan** reads one or more photos or screenshots on the phone itself, in English or Ukrainian, and **Paste text** does the same for copied text. Both sort what they find into name, portions, time, ingredients and steps, ready to correct, with Undo. **Nothing is required:** a link, a screenshot or just a name is enough, and photos, notes, a link, ingredients and steps can be added or removed at any time. Photos are kept with the recipe on the device. *(Reading a recipe straight from a link is planned.)* |
 | **Menu → Grocery** | Plan meals by day for a number of people, then get one grocery list grouped by aisle or by recipe. Pantry staples are listed separately. |
 | **Sign in** | Email code or Google, by invitation. *(Preview screens; accounts are not connected yet.)* |
 | **Me** | Dark mode ("Dark kitchen"), a backup file you can save and restore, and sample recipes you can remove. Your recipes are yours. |
@@ -66,7 +66,7 @@ flowchart LR
 
 ```
 misemio/
-├── index.html              app shell (fonts + 4 scripts)
+├── index.html              app shell (fonts + 5 scripts)
 ├── manifest.webmanifest   name, icons and colours for the home screen
 ├── sw.js                  offline copy of the app files
 ├── assets/
@@ -74,6 +74,7 @@ misemio/
 │   ├── components.css      component classes (.mm-*), semantic tokens only
 │   ├── ui.js               component functions (MM.button, MM.indexRow, MM.sheet, …)
 │   ├── scan.js             photo → text → recipe, all on the device
+│   ├── shots.js            photos kept with a recipe, in IndexedDB
 │   ├── app.js              screens, state, actions, undo, drag-to-reorder
 │   ├── data.js             sample library (8 recipes, 5 collections)
 │   └── img/                splash backgrounds (light + dark), app icons
@@ -154,7 +155,7 @@ Square corners everywhere (round only for the monogram, dots and toggles) · 4-p
 
 ### Components (`MM.*`)
 
-`button` · `fileButton` · `iconButton` · `chip` / `chips` · `tag` · `segmented` · `stepper` · `toggle` · `check` · `timer` · `searchField` · `textField` · `textArea` · `photo` (letter + sprig placeholder) · `preview` · `monogram` · `topbar` · `section` · `listRow` / `list` · `indexRow` · `stats` · `dataRow` · `progress` · `empty` · `tabbar` · `rail` · `sheet` / `option` · `toast` (undo) · `actionbar` · `splash`
+`button` · `fileButton` · `iconButton` · `chip` / `chips` · `tag` · `segmented` · `stepper` · `toggle` · `check` · `timer` · `searchField` · `textField` · `textArea` · `photo` (letter + sprig placeholder) · `preview` · `thumb` · `monogram` · `topbar` · `section` · `listRow` / `list` · `indexRow` · `stats` · `dataRow` · `progress` · `empty` · `tabbar` · `rail` · `sheet` / `option` · `toast` (undo) · `actionbar` · `splash`
 
 ### The rules every screen is checked against
 
@@ -245,4 +246,4 @@ After any change, open `/ds` and check that the **Live audit** shows PASS everyw
 
 **In development, ready for hands-on testing on a phone.** You can write, edit, delete, file, plan, shop for and cook your own recipes. They are saved in the browser on your device, with a backup file you can export and restore.
 
-Not there yet: accounts and sync (the sign-in screens are a preview and send nothing), dish photos, and reading a recipe straight from a link. Scanning works best on clear printed text; amounts, fractions above all, need a check. The library starts with eight sample recipes, which you can remove in **Me**.
+Not there yet: accounts and sync (the sign-in screens are a preview and send nothing), dish photos on the library and recipe covers, and reading a recipe straight from a link. Scanning works best on clear printed text; amounts, fractions above all, need a check. The library starts with eight sample recipes, which you can remove in **Me**.
