@@ -5,8 +5,9 @@ Run: `python3 -m http.server 8000` → http://localhost:8000 (app) and http://lo
 ## Structure
 - `assets/tokens.css` — the ONLY file with raw colour/size values (primitives `--mm-*` → semantic tokens, light + dark themes)
 - `assets/components.css` — component classes (`.mm-*`), semantic tokens only
-- `assets/ui.js` — component functions `MM.*` (button, iconButton, chip, tag, segmented, stepper, toggle, timer, check, searchField, textField, photo, monogram, topbar, section, listRow, indexRow, stats, dataRow, progress, empty, tabbar, rail, sheet, option, toast, actionbar, splash)
-- `assets/app.js` — screens (hash routes: library, search, recipe-<id>, cook-<id>, collections, collection-<id>, import, import-review, menu, grocery, me)
+- `assets/ui.js` — component functions `MM.*` (button, iconButton, chip, tag, segmented, stepper, toggle, timer, check, searchField, textField, textArea, photo, preview, monogram, topbar, section, listRow, indexRow, stats, dataRow, progress, empty, tabbar, rail, sheet, option, toast, actionbar, splash)
+- `assets/app.js` — screens (hash routes: library, search, recipe-<id>, cook-<id>, collections, collection-<id>, edit-<id>, import, import-manual, menu, grocery, me, signin, signin-code, signin-invite)
+- `manifest.webmanifest` + `sw.js` — home screen install and offline copy (network first). The manifest repeats the paper colour because it cannot read tokens. New app files go in the `SHELL` list
 - `ds/index.html` — design system page; renders the real components and runs a live audit
 
 ## Design-system rules (must follow)

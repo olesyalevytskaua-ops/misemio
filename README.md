@@ -22,6 +22,10 @@ Misemio comes from *mise en place* ("everything in its place"). The app saves re
   <img src="docs/screens/menu-dark.jpg" width="200" alt="Weekly menu in dark mode">
   <img src="docs/screens/recipe-dark.jpg" width="200" alt="Recipe page in dark mode">
 </p>
+<p>
+  <img src="docs/screens/signin.jpg" width="200" alt="Sign-in screen: Take your cookbook with you">
+  <img src="docs/screens/signin-code.jpg" width="200" alt="Sign-in code screen: Check your email">
+</p>
 
 ---
 
@@ -32,12 +36,13 @@ Misemio comes from *mise en place* ("everything in its place"). The app saves re
 | **Splash** | The welcome screen when the app opens: a food still life (paper in light, deep green in dark), the monogram, the *misemio.* wordmark and "Save. Organize. Cook. Repeat." It animates in: the background settles, the monogram pops, the letters rise one by one, then the line, rule and button. Shown once per browser session; Start cooking or Esc closes it, and Me → Replay welcome screen brings it back. |
 | **Library** | One "what to cook today" pick, ranked by what's planned, then saved this week, then favourites, then quick dishes, with the reason shown on the card. Scroll, swipe, use ↑ ↓ or the side rail to move to the next pick. |
 | **Search** | Search by name, ingredient or note. Sort six ways (newest, A–Z, quickest, calories, protein, fewest ingredients) and filter by time, favourites, calories, protein or ingredient count. |
-| **Recipe** | Scale portions and every amount updates. Nutrition per portion, your own notes, favourite, add to a menu on a chosen day. |
+| **Recipe** | Scale portions and every amount updates. Edit or delete it, tick ingredients off as you go, favourite it, add it to a menu on a chosen day. Sample recipes also show nutrition. |
 | **Cook mode** | One step at a time in large type with step progress. When a step names a time ("cover 6 minutes", "for two minutes"), a timer appears under it; a running timer follows you to other steps. Built to read from across the kitchen. |
-| **Collections** | Your own shelves, laid out like a cookbook contents page. Drag the number (or use ↑ ↓ on the keyboard) to reorder. |
-| **Import** | From a link, a screenshot or a blank page, always through a "check before saving" review. *(In this prototype the parsing is simulated.)* |
+| **Collections** | Your own shelves, laid out like a cookbook contents page. Drag the number (or use ↑ ↓ on the keyboard) to reorder, rename or delete a shelf without losing its recipes. |
+| **Import** | Start from a link, a screenshot or a blank page. You write the recipe down; the link is kept with it, and a screenshot stays in view while you type. Paste a whole ingredient list and it splits into lines, with amounts that scale. *(Reading links and screenshots automatically is planned.)* |
 | **Menu → Grocery** | Plan meals by day for a number of people, then get one grocery list grouped by aisle or by recipe. Pantry staples are listed separately. |
-| **Me** | Dark mode ("Dark kitchen"), and a one-tap JSON export of everything. Your recipes are yours. |
+| **Sign in** | Email code or Google, by invitation. *(Preview screens; accounts are not connected yet.)* |
+| **Me** | Dark mode ("Dark kitchen"), a backup file you can save and restore, and sample recipes you can remove. Your recipes are yours. |
 
 Changes are never confirmed with "Are you sure?". You act, and a toast offers **Undo** for 5 seconds.
 
@@ -51,7 +56,7 @@ The project is a **static web app with no build step and no dependencies**: plai
 flowchart LR
   T["tokens.css<br/>primitives → semantic tokens<br/>(light + dark)"] --> C["components.css<br/>.mm-* classes"]
   T --> U["ui.js<br/>MM.* component functions"]
-  C --> A["app.js<br/>11 screens (hash routes)"]
+  C --> A["app.js<br/>15 screens (hash routes)"]
   U --> A
   C --> DS["ds/index.html<br/>living design system"]
   U --> DS
@@ -61,19 +66,42 @@ flowchart LR
 ```
 misemio/
 ├── index.html              app shell (fonts + 3 scripts)
+├── manifest.webmanifest   name, icons and colours for the home screen
+├── sw.js                  offline copy of the app files
 ├── assets/
 │   ├── tokens.css          the ONLY file with raw values: primitives → semantic tokens, light + dark
 │   ├── components.css      component classes (.mm-*), semantic tokens only
 │   ├── ui.js               component functions (MM.button, MM.indexRow, MM.sheet, …)
 │   ├── app.js              screens, state, actions, undo, drag-to-reorder
 │   ├── data.js             sample library (8 recipes, 5 collections)
-│   └── img/                splash backgrounds (light + dark)
+│   └── img/                splash backgrounds (light + dark), app icons
 ├── ds/
 │   └── index.html          design system page: renders the real components and audits the app
 └── docs/
     ├── design-system.md    design system v1.0: rules, primitives, type, decisions
     └── screens/            screenshots
 ```
+
+### Architecture: from prototype to working app
+
+The screens exist, so the plan adds only what they lack: sign-in, a database, photos and real recipe import. One service, Supabase, covers all four on its free plan. The only usage cost is reading screenshots, estimated at under one cent per recipe.
+
+<img src="docs/screens/architecture.png" width="820" alt="Architecture diagram. The phone or browser holds sign-in, recipes, dish photos, import and an on-device copy. Each connects to its part of Supabase: auth, database, photo storage and an import function, which calls a recipe website or Claude Haiku. GitHub Pages serves the app files.">
+
+| What | Where it will live | Offline |
+|---|---|---|
+| Email and name | Auth + `profiles` | stay signed in |
+| Recipes and notes | `recipes` | read and edit |
+| Collections | `collections` + `recipe_collections` | read and edit |
+| Weekly menu | `menus` + `menu_items` | read and edit |
+| Ticked groceries | `grocery_checks` | read and edit |
+| Dish photos | private storage folder, compressed on the phone to about 250 KB | those already opened |
+| Import screenshot | not kept, only read | no |
+| Theme, timers | on the device only | yes |
+
+**Why Supabase:** recipes, collections and menus reference each other, which suits SQL, and sign-in, storage and functions come with it. **Why not rebuild in an AI builder:** the screens and the design system are already done. **Staying free:** a daily request keeps the project awake and a weekly copy goes to a private repository, because the free plan pauses idle projects and has no automatic backups.
+
+Today everything lives in the on-device copy.
 
 ### Two-layer tokens
 
@@ -123,7 +151,7 @@ Square corners everywhere (round only for the monogram, dots and toggles) · 4-p
 
 ### Components (`MM.*`)
 
-`button` · `iconButton` · `chip` / `chips` · `tag` · `segmented` · `stepper` · `toggle` · `check` · `timer` · `searchField` · `textField` · `photo` (letter + sprig placeholder) · `monogram` · `topbar` · `section` · `listRow` / `list` · `indexRow` · `stats` · `dataRow` · `progress` · `empty` · `tabbar` · `rail` · `sheet` / `option` · `toast` (undo) · `actionbar` · `splash`
+`button` · `iconButton` · `chip` / `chips` · `tag` · `segmented` · `stepper` · `toggle` · `check` · `timer` · `searchField` · `textField` · `textArea` · `photo` (letter + sprig placeholder) · `preview` · `monogram` · `topbar` · `section` · `listRow` / `list` · `indexRow` · `stats` · `dataRow` · `progress` · `empty` · `tabbar` · `rail` · `sheet` / `option` · `toast` (undo) · `actionbar` · `splash`
 
 ### The rules every screen is checked against
 
@@ -186,6 +214,13 @@ The app is deployed with GitHub Pages, so you can open it in any browser with no
 
 Every push to `main` redeploys the site.
 
+### On your phone
+
+- **iPhone:** open the app link in Safari → Share → **Add to Home Screen**.
+- **Android:** open it in Chrome → menu → **Add to Home screen** or **Install app**.
+
+Add it before you write any recipes, then always open it from the icon: on iPhone the home screen app keeps its own storage, separate from Safari. After the first visit it also opens without a connection.
+
 ### Locally
 
 No install is needed. From the project folder:
@@ -205,4 +240,6 @@ After any change, open `/ds` and check that the **Live audit** shows PASS everyw
 
 ## Status
 
-This is an **in-development UI prototype, not yet confirmed functional end-to-end**. The code uses browser `localStorage` for local sample data and includes an export flow, but behavior still needs testing and fixes before it should be presented as a working app. The library starts with eight sample recipes, and parsing from links and screenshots is simulated.
+**In development, ready for hands-on testing on a phone.** You can write, edit, delete, file, plan, shop for and cook your own recipes. They are saved in the browser on your device, with a backup file you can export and restore.
+
+Not there yet: accounts and sync (the sign-in screens are a preview and send nothing), dish photos, and reading recipes from links and screenshots. The library starts with eight sample recipes, which you can remove in **Me**.

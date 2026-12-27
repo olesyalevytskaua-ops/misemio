@@ -36,6 +36,7 @@
   --type-display-m:  24px;
   --type-serif:      18px;   /* editorial blurb / intro */
   --type-body:       15px;
+  --type-input:      16px;   /* fields: iPhones zoom the page on anything smaller */
   --type-body-s:     13px;
   --type-button:     13px;
   --type-label:      10px;
