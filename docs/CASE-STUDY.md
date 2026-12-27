@@ -70,7 +70,7 @@ The logo is intentionally simple: *misemio.* with an italic editorial wordmark a
 |---|---|
 | ![Dark weekly menu](screens/menu-dark.jpg) | ![Grocery list](screens/grocery.jpg) |
 
-The repository contains **static HTML/CSS/JavaScript UI implementation in progress**, with designed screens and code for the library, search, recipe details, portion scaling, cook mode, collections, recipe form, sign-in preview, weekly menu, grocery list, light/dark themes and JSON export. Recipes, collections, menus and the grocery list work on the device; screenshots are read on the device; accounts, photos and import from a link are planned, and nothing has been validated with users yet. See [README](../README.md) for the current feature-by-feature implementation notes.
+The repository contains **static HTML/CSS/JavaScript UI implementation in progress**, with designed screens and code for the library, search, recipe details, portion scaling, cook mode, collections, recipe form, sign-in preview, weekly menu, grocery list, light/dark themes and JSON export. Recipes, collections, menus and the grocery list work on the device; screenshots are read on the device and photos are kept with the recipe; accounts and import from a link are planned, and nothing has been validated with users yet. See [README](../README.md) for the current feature-by-feature implementation notes.
 
 ## 06 / Design system and accessibility
 
@@ -90,8 +90,8 @@ The interface uses documented primitive and semantic tokens, reusable `MM.*` com
 
 The design hypotheses still need testing with actual users and real imported recipes. Priorities include extraction accuracy from screenshots and links, correction effort, recipe findability, whether editorial collections outperform image-heavy boards, portion scaling correctness, and kitchen usability of the cook-mode controls.
 
-**Status:** Design concept and in-development front-end prototype. It stores recipes on the device and is ready for hands-on testing; accounts, photos and import from a link are not built yet.
+**Status:** Design concept and in-development front-end prototype. It stores recipes on the device and is ready for hands-on testing; accounts, sync and import from a link are not built yet.
 
 ---
 
-*Independent concept and product design by Olesya Levytska. Case study updated November 2026.*
+*Independent concept and product design by Olesya Levytska. Case study updated December 2026.*
